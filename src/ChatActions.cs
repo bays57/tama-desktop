@@ -1,0 +1,185 @@
+using System;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+namespace NagiDesk
+{
+    internal sealed partial class Chat
+    {
+        void UpdateInfo()
+        {
+            string memo="";
+            try { if(appearanceKey==LookKey&&Notebook.Read(provider.SelectedIndex,mode).Length>0)memo=" ＋ メモ"; }
+            catch(InvalidOperationException){memo="（メモ読込エラー）";}
+            note.Content=memo==""?"メモ":"メモ •";
+            if(!String.IsNullOrWhiteSpace(profile.Memories))memo+=" ＋ 共通の記憶";
+            info.Text=DirectMode?"Codex 利用枠　·　音声と直近6往復"+memo+"を OpenAI に送信":LiveMode?"GPT-Live 1.2　·　音声と直近6往復"+memo+"を OpenAI に送信　·　有料":DemoMode?"オフライン  ·  定型の返事だけでお試し中":
+                (UseCodex?"Codex 利用枠":"従量課金")+"  ·  "+(UseCodex?"OpenAI":ProviderName)+" に入力・直近6往復・添付"+memo+"を送信";
+            info.ToolTip=info.Text;
+        }
+        void EditNote()
+        {
+            if(pending!=null||handsFree)return;
+            StopAudio();
+            int n=History.Count;
+            string last=n>=2?(History[n-2].StartsWith(GameShot.Marker,StringComparison.Ordinal)?"":"自分　")+History[n-2]+"\nたま　"+History[n-1]:"";
+            if(Notebook.Edit(this,provider.SelectedIndex,mode,last)){
+                UpdateInfo(); SetStatus("メモを更新しました。");
+            }
+            FocusEntry();
+        }
+        string KeyId{get{return "api-"+(provider.SelectedIndex==4?1:provider.SelectedIndex);}}
+        void LoadKey()
+        {
+            try{
+                key.Password=Notebook.LoadPrivate(KeyId);
+                savedKey=key.Password.Length>0;
+            }catch(InvalidOperationException ex){savedKey=true;SetStatus(ex.Message,true);}
+            KeyCaption();
+        }
+        void KeyCaption()
+        {
+            keep.Content=savedKey?"保存解除":"保存";
+            keep.ToolTip=savedKey?"この端末から保存したキーを削除して入力欄も空にします。":"この Windows ユーザー用に暗号化して保存します。";
+        }
+        void ChangeKey()
+        {
+            if(!WithKey||handsFree||pending!=null)return;
+            string val=key.Password.Trim();
+            if(!savedKey&&(val.Length<12||val.Contains(" ")||val.Contains("\t")||
+                ((LiveMode||provider.SelectedIndex==1)&&val.StartsWith("sk-ant-"))||
+                (provider.SelectedIndex==2&&val.StartsWith("sk-proj-")))){
+                SetStatus("選択したサービスの API キーを入力してください。",true);key.Focus();return;
+            }
+            try{
+                Notebook.SavePrivate(KeyId,savedKey?"":val);
+                if(savedKey)key.Clear();
+                savedKey=!savedKey;KeyCaption();
+                SetStatus(savedKey?"この Windows ユーザー用に暗号化して保存しました。":"保存したキーを削除しました。");
+            }catch(InvalidOperationException ex){SetStatus(ex.Message,true);}
+        }
+        void RenderStarters()
+        {
+            var title=Label(mode==0?"ひとことから話す":"一緒に考える",12,Muted,true);
+            Pad(title,3,10,0,5);lines.Children.Add(title);
+            string[] captions=mode==0?new[]{"ちょっと聞いて","たまの近況","息抜きしよう"}:
+                         new[]{"遊びを考える","操作感を磨く","テストの相談"};
+            string[] prompts=mode==0?new[]{"ちょっと聞いてほしいことがあるんだ。","たま、さっきから何を考えてたの？","少し息抜きしよう。何か面白い話ある？"}:
+                new[]{"今あるものだけで、意外な遊び方を一つ考えたい。今のルールは、","操作したときに、もう少し気持ちよさが欲しい。気になるのは、","テスト中に気になった場面を一緒に見てほしい。"};
+            var tips=new System.Windows.Controls.Primitives.UniformGrid{Columns=3};
+            for(int i=0;i<3;i++){
+                string value=prompts[i];
+                var button=Btn(captions[i],delegate{
+                    if(pending!=null||listening||handsFree)return;
+                    if(entry.Text.Length==0){entry.Text=value;entry.CaretIndex=value.Length;}
+                    else SetStatus("入力中の文を残しています。");
+                    FocusEntry();
+                },"#E2E4F3",Ink,12);
+                button.ToolTip="入力欄に入れる　"+value;
+                Pad(button,2,2,3,4);tips.Children.Add(button);
+            }
+            lines.Children.Add(tips);
+            var tip=Label(mode==0?"「声で話す」で、たまの返事の途中にも話しかけられます。":"コードをドロップ、画像は入力欄に Ctrl ＋ V でも添付できます。",12,Muted);
+            Pad(tip,3,8,0,0);lines.Children.Add(tip);
+        }
+
+        bool CanAttach {get{return watch==null&&!LiveMode&&!handsFree&&pending==null&&!listening&&!closing;}}
+        void DropFiles(object sender,DragEventArgs e)
+        {
+            if(!e.Data.GetDataPresent(DataFormats.FileDrop))return;
+            e.Handled=true;
+            if(!CanAttach)return;
+            string[] paths=e.Data.GetData(DataFormats.FileDrop) as string[];
+            if(paths==null||paths.Length!=1){SetStatus("添付は一度に 1 件だけ選んでください。",true);return;}
+            StopAudio();Stage(paths[0],false);
+        }
+        void RemoveAttachment()
+        {
+            attachment=null;chip.Content=null;chip.ToolTip=null;chip.Visibility=Visibility.Collapsed;
+        }
+        void ChooseFile(){Choose(false);}
+        void ChooseLog(){Choose(true);}
+        void Choose(bool log)
+        {
+            if(!CanAttach)return;
+            StopAudio();
+            var dlg=new Microsoft.Win32.OpenFileDialog{
+                Title=log?"プレイテストのログを選ぶ":"たまと読む資料を選ぶ",
+                Filter=log?"テキストログ|*.log;*.txt":Attachment.Filter,CheckFileExists=true
+            };
+            if(dlg.ShowDialog(this)==true)Stage(dlg.FileName,log);
+        }
+        void ReloadLog(){if(CanAttach&&logPath!=null){StopAudio();Stage(logPath,true);}}
+        // Consult the clipboard only when the user pastes into the message editor.
+        bool PastePicture()
+        {
+            try{
+                if(Clipboard.ContainsText()||!Clipboard.ContainsImage())return false;
+                if(DemoMode){SetStatus("オフラインデモでは画像を読めません。",true);return true;}
+                var original=Clipboard.GetImage();if(original==null)return false;
+                double factor=Math.Min(1,1800.0/Math.Max(original.PixelWidth,original.PixelHeight));
+                BitmapSource preview=original;
+                if(factor<1)preview=new TransformedBitmap(original,new ScaleTransform(factor,factor));
+                // Screenshots are flattened to BGR; some clipboard DIBs have zero alpha.
+                var opaque=new FormatConvertedBitmap(preview,PixelFormats.Bgr24,null,0);
+                var enc=new JpegBitmapEncoder{QualityLevel=90};
+                enc.Frames.Add(BitmapFrame.Create(opaque));
+                using(var buffer=new MemoryStream()){
+                    enc.Save(buffer);
+                    if(buffer.Length>2097152){SetStatus("画像が 2 MiB を超えました。範囲を小さくしてください。",true);return true;}
+                    StageItem(new Attachment{Name="貼り付けた画像.jpg",Data=Convert.ToBase64String(buffer.ToArray())},false);
+                }
+                return true;
+            }catch{SetStatus("画像を貼り付けられません。「＋ 添付」から選べます。",true);return true;}
+        }
+        void Stage(string path,bool log)
+        {
+            try{
+                var a=log?Attachment.LogTail(path):Attachment.Load(path,DemoMode);
+                if(log){logPath=path;logAgain.IsEnabled=true;logAgain.ToolTip="選択中　"+a.Name;}
+                StageItem(a,log);
+            }catch(InvalidOperationException ex){RemoveAttachment();SetStatus(ex.Message,true);}
+            FocusEntry();
+        }
+        void StageItem(Attachment a,bool log)
+        {
+            attachment=a;
+            string name=a.Name.Length>25?a.Name.Substring(0,22)+"…":a.Name;
+            chip.Content=(log?"末尾　":"")+name+"　確認・解除";
+            chip.ToolTip=a.Name+"　クリックで送る内容を確認";chip.Visibility=Visibility.Visible;
+            SetStatus(DemoMode?"デモでは行数やエラーの語句を調べます。":"次に送信する 1 回だけ、この資料を添付します。");
+        }
+        void InspectAttachment()
+        {
+            if(!CanAttach||attachment==null)return;
+            var a=attachment;
+            var dialog=new Window{Owner=this,Title="添付の確認",FontFamily=Face,Background=B(Page),
+                Width=Math.Min(540,SystemParameters.WorkArea.Width),Height=Math.Min(420,SystemParameters.WorkArea.Height),
+                WindowStartupLocation=WindowStartupLocation.CenterOwner,ShowInTaskbar=false};
+            var area=new DockPanel{Margin=new Thickness(16)};
+            var caption=Label(a.Name,14,Ink,true);Pad(caption,0,0,0,12);Place(area,caption,Dock.Top);
+            var footer=new DockPanel();Pad(footer,0,12,0,0);Place(area,footer,Dock.Bottom);
+            Place(footer,Btn("添付を外す",delegate{RemoveAttachment();SetStatus();dialog.Close();}),Dock.Left);
+            Place(footer,Btn("戻る",dialog.Close,Accent,Page),Dock.Right);
+            if(Brain.IsImage(a.Name)){
+                try{
+                    var src=new BitmapImage();
+                    using(var stream=new MemoryStream(Convert.FromBase64String(a.Data))){
+                        src.BeginInit();src.DecodePixelWidth=960;src.CacheOption=BitmapCacheOption.OnLoad;src.StreamSource=stream;src.EndInit();
+                    }
+                    area.Children.Add(new Image{Source=src,Stretch=Stretch.Uniform});
+                }catch{area.Children.Add(Label("画像を読み込めませんでした。",14,Muted));}
+            }else{
+                area.Children.Add(new TextBox{Text=a.Data,TextWrapping=TextWrapping.Wrap,IsReadOnly=true,
+                    Padding=new Thickness(9),FontSize=13,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+            }
+            dialog.Content=area;
+            dialog.PreviewKeyDown+=delegate(object s,KeyEventArgs e){if(e.Key==Key.Escape)dialog.Close();};
+            dialog.ShowDialog();
+        }
+    }
+}

@@ -1,0 +1,17 @@
+*.exe
+*.dll
+*.pdb
+*.zip
+*.log
+*.bin
+*.user
+*.tmp
+*.part
+*.pyc
+__pycache__/
+.venv/
+.env*
+.vs/
+.codex-attachments/
+Tama-*.txt
+private-*

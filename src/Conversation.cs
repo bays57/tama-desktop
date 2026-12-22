@@ -1,0 +1,220 @@
+using System;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Media;
+
+namespace NagiDesk
+{
+    internal sealed partial class Chat
+    {
+        const int MaxTurns=10;
+        const string ExpressionHint="\n返事の気分を表情で示したいときだけ、先頭に [happy]（喜ぶ）、[think]（考え込む）、[nod]（うなずく）のどれか一つを付けて。毎回は不要。その後は発言だけを書いて。";
+        const string SpokenHint="\n今は音声で会話している。読み上げやすい短い日本語で、まずは一息で言える長さのひとことを返して。";
+        int session;
+        void Controls()
+        {
+            bool busy=pending!=null,editable=!busy&&!handsFree&&!listening;
+            chatMode.IsEnabled=gameMode.IsEnabled=provider.IsEnabled=key.IsEnabled=keep.IsEnabled=editable;
+            attach.IsEnabled=note.IsEnabled=chip.IsEnabled=logOpen.IsEnabled=editable;
+            logAgain.IsEnabled=editable&&logPath!=null;
+            entry.IsReadOnly=busy||handsFree||LiveMode;
+            if(LiveMode)attach.IsEnabled=false;
+            mike.IsEnabled=!LiveMode&&!handsFree&&!busy;
+            mike.Content=!handsFree&&(playing||listening)?"停止":"音声入力";
+            sound.IsEnabled=!handsFree&&!LiveMode;
+            send.IsEnabled=!listening||handsFree;
+            send.Content=handsFree?"終了":LiveMode?"通話開始":busy?"中止":"送信";
+            hands.Content=handsFree?"通話終了":LiveMode?"通話開始":"声で話す";
+            hands.Background=B(handsFree?"#9A4145":"#485379");
+            hands.IsEnabled=handsFree||(!busy&&!listening);
+            SharingControls(editable);
+            RefreshLink();
+        }
+        public void Pause()
+        {
+            StopWatching();
+            var op=pending;pending=null;if(op!=null)op.Cancel();
+            StopAudio();
+            ReleaseSpeech();
+        }
+        void ReleaseSpeech()
+        {
+            var local=voice as Voice;
+            if(local!=null)local.ReleaseCotton();
+        }
+        void StopAudio()
+        {
+            ++session;EndDuplex();voice.Stop();handsFree=listening=playing=false;
+            Controls();move("idle");SetStatus();
+        }
+        void VoiceError(string err){StopWatching();StopAudio();SetStatus(err,true);}
+        Action<string> ErrorFor(int id)
+        {
+            return delegate(string error){if(!closing&&id==session)VoiceError(error);};
+        }
+        void ToggleListen()
+        {
+            if(listening||playing){StopAudio();return;}
+            if(handsFree||pending!=null)return;
+            CancelSuggestion();StopLink();
+            if(voice is Voice&&LocalMic.Available){BeginDictation();return;}
+            int id=++session;
+            listening=true;Controls();move("listen");
+            SetStatus("聞いています…　認識した文を確認してから送信できます。");
+            voice.Listen(delegate(string s){
+                if(id!=session||closing)return;
+                StopAudio();entry.AppendText(s);entry.CaretIndex=entry.Text.Length;FocusEntry();
+                SetStatus("聞き取りました。文を確認して送信してください。");
+            },ErrorFor(id));
+        }
+        bool Ready()
+        {
+            if(DirectMode&&!CodexRtc.Available){
+                SetStatus("Codex と音声エンジンが必要です。voice フォルダーの install-rtc.ps1 を確認してください。",true);return false;
+            }
+            if(WithKey&&String.IsNullOrWhiteSpace(key.Password)){
+                SetStatus("選択したサービスの API キーを入力してください。",true);key.Focus();return false;
+            }
+            if(UseCodex&&!CodexChat.Available){SetStatus("Codex を検出できません。API またはデモを選んでください。",true);return false;}
+            return true;
+        }
+        void ToggleConversation()
+        {
+            if(handsFree){Pause();return;}
+            if(pending!=null||listening||!Ready())return;
+            CancelSuggestion();StopAudio();
+            if(attachment!=null||entry.Text.Length>0){
+                SetStatus("入力中の文と添付を送信するか、外してから始めてください。");return;
+            }
+            if(LiveMode||voice is Voice&&LocalMic.Available){CallOptions();return;}
+            string policy=DemoMode?"端末内の定型文で返事をします。":
+                "認識した文を確認なしで "+ProviderName+" に送ります。直近6往復とこの会話のメモも含みます。"+
+                (UseCodex?"Codex の利用枠を使います。":"送信ごとに API 料金がかかります。");
+            if(watch!=null)policy+="\n質問ごとに共有中のゲーム画面も送ります。この音声会話中は自動提案を休み、終了時に共有も止めます。";
+            var answer=MessageBox.Show(this,"マイクで一言ずつ聞き取り、返事を読み上げます。\n"+policy+
+                "\n\n最大10往復です。無言が続くか、「ストップ」と話すと終了します。途中で止めるときは「終了」または Esc を押してください。"+
+                "\n\n音声会話を始めますか？","声で話す　·　"+Mode,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No);
+            if(answer==MessageBoxResult.Yes&&IsVisible&&!closing)StartConversation();
+        }
+        void StartConversation()
+        {
+            StopLink();
+            ++session;voiceTurns=0;handsFree=true;
+            PrepareSpeech();
+            HearTurn();
+        }
+        void PrepareSpeech()
+        {
+            var local=voice as Voice;
+            if(local!=null)local.PrepareCotton();
+        }
+        void SpeakReply(string text,Action started,Action finished,Action<string> error)
+        {
+            var local=voice as Voice;
+            if(local!=null){
+                local.Speak(text,started,finished,error);
+                return;
+            }
+            started();
+            voice.Speak(text,finished,error);
+        }
+        void HearTurn()
+        {
+            if(!handsFree||closing)return;
+            listening=true;playing=false;Controls();move("listen");
+            SetStatus("聞いています　"+(voiceTurns+1)+" / "+MaxTurns+"　·　「ストップ」または Esc で終了");
+            int id=session;
+            voice.ListenAuto(delegate(string input){
+                if(session!=id||!handsFree||closing||!listening)return;
+                listening=false;
+                string s=(input??"").Trim();
+                if(Regex.IsMatch(s,@"^((?:タマ|たま|玉|多摩|(?i:tama))ー?[、, ]*)?(ストップ|停止|会話(を)?終了|終わり|おしまい|ここまで|おやすみ(なさい)?)[。！!、\s]*$")){
+                    Pause();SetStatus("音声会話を終了しました。");if(s.Contains("おやすみ"))move("sleep");return;
+                }
+                if(s.Length==0||s.Length>entry.MaxLength){VoiceError("聞き取った文の長さを確認してください。");return;}
+                entry.Text=s;voiceTurns++;Submit();
+            },ErrorFor(id));
+        }
+        async void AfterSpeech(string action,int id)
+        {
+            if(closing||session!=id||!playing)return;
+            playing=false;move(action??"idle");
+            if(!handsFree||voiceTurns>=MaxTurns||action=="sleep"){
+                bool finished=handsFree;
+                if(finished)StopWatching();
+                handsFree=false;Controls();SetStatus(finished?"音声会話を終了しました。":null);
+                return;
+            }
+            SetStatus("次のひとことを待っています…");
+            await Task.Delay(480);
+            if(!closing&&session==id&&handsFree)HearTurn();
+        }
+        void SendOrStop(){if(handsFree||pending!=null)Pause();else if(LiveMode)ToggleConversation();else Submit();}
+        static string TakeExpression(ref string text)
+        {
+            var match=Regex.Match(text,@"^\s*\[(happy|think|nod)\]\s*",RegexOptions.IgnoreCase);
+            if(!match.Success)return null;
+            text=text.Substring(match.Length).Trim();
+            string value=match.Groups[1].Value.ToLowerInvariant();
+            return value=="think"?"thinkpose":value;
+        }
+        async void Submit()
+        {
+            if(pending!=null||listening||closing||LiveMode||inCall)return;
+            string msg=entry.Text.Trim();
+            if(watch!=null&&msg.Length==0)msg="今の場面、どこをどう変えたらよさそう？";
+            if(msg.Length==0&&attachment==null){FocusEntry();return;}
+            if(msg.Length==0)msg="この資料で気になったところを教えて。";
+            if(Brain.LooksLikeApiKey(msg)){VoiceError("本文に API キーらしき文字列があります。送信を止めました。");return;}
+            if(!Ready()){if(handsFree)StopAudio();return;}
+            CancelSuggestion();
+            if(!handsFree)StopAudio();
+            var op=new CancellationTokenSource();pending=op;
+            Controls();SetStatus("たまが考えています…　·　Esc で中止");move("think");
+            try{
+                // Start eating when offered, even if the answer takes longer.
+                // Its own clock lets us release the thinking/speaking state normally.
+                string request=Gesture(msg,DragonLook);
+                if(request=="snack")move(request);
+                if(!handsFree&&sound.IsChecked==true)PrepareSpeech();
+                var a=attachment;
+                var hist=History.ToArray();string result;
+                if(DemoMode){await Task.Delay(260,op.Token);result=Demo.Reply(Mode,hist,msg,a==null?null:a.Name,a==null?null:a.Data,DragonLook);}
+                else if(watch!=null)result=await ConsultGame(msg,hist,op.Token);
+                else result=await AttachedReply(persona+ExpressionHint+(handsFree?SpokenHint:""),hist,msg,a,op.Token);
+                if(pending!=op||closing)return;
+                string feeling=TakeExpression(ref result);
+                if(String.IsNullOrWhiteSpace(result))throw new InvalidOperationException("返事を受け取れませんでした。もう一度お試しください。");
+                History.Add(msg+(watch!=null?"\n［ゲーム画面］":a==null?"":"\n添付　"+a.Name));History.Add(result);
+                if(History.Count>80)History.RemoveRange(0,2);
+                RemoveAttachment();entry.Clear();RenderHistory();SetStatus();
+                var action=request=="snack"?"idle":request??feeling;
+                if(action==null&&DemoMode&&a==null&&Regex.IsMatch(msg,@"^(?:ほっぺ|マシュマロ|もちもち|しっぽ|肉球)[！!。？?]*$"))action="happy";
+                if(handsFree||sound.IsChecked==true)ReadReply(result,action);
+                else move(action??"chat");
+            }catch(GameWindow.BlankFrameException){
+                if(pending!=op||closing)return;
+                if(handsFree){entry.Clear();HearTurn();}
+                else move("idle");
+                SetStatus("画面が暗転中か単色のため送信しませんでした。映像が戻ったらもう一度お願いします。",true);
+            }catch(OperationCanceledException){}
+            catch(Exception ex){
+                if(pending==op&&!closing)VoiceError(ex is InvalidOperationException?ex.Message:"送信できませんでした。");
+            }finally{
+                if(pending==op){pending=null;Controls();if(!handsFree)FocusEntry();}op.Dispose();
+            }
+        }
+        void ReadReply(string result,string action)
+        {
+            StopLink();
+            playing=true;int id=session;Controls();
+            SetStatus("読み上げを準備中…　·　Esc で停止");
+            SpeakReply(result,delegate{
+                if(closing||id!=session||!playing)return;
+                move("speak");SetStatus("読み上げ中　·　Esc で停止");
+            },delegate{AfterSpeech(action,id);},ErrorFor(id));
+        }
+    }
+}

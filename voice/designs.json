@@ -1,0 +1,146 @@
+{
+  "Sample": "おかえり。ねえ、僕、ちょっといいこと思いついたよ。",
+  "Designs": [
+    {
+      "Id": "A",
+      "Name": "マシュマロ",
+      "Blend": "A100",
+      "Description": "丸くて柔らかい、少し眠そう",
+      "Seed": 19180,
+      "Instruct": "A very small soft mascot creature in a Japanese fantasy game. High-pitched, silky, youthful, androgynous, sweetly rounded and warm, as light and fluffy as a marshmallow. Gentle but clear conversational voice, natural pace, smiling. Speak only the line.",
+      "Rate": 95
+    },
+    {
+      "Id": "B",
+      "Name": "雲の小獣",
+      "Blend": "B100",
+      "Description": "小さな喉で、好奇心たっぷり",
+      "Seed": 22994,
+      "Instruct": "A very small fluffy magical cloud animal, Japanese anime mascot. A high, very tiny bright youthful voice with a little nasal chirp, small rounded vowels and a curious lilt. Brisk and very playful but gentle. Clear and expressive."
+    },
+    {
+      "Id": "C",
+      "Name": "星の精霊",
+      "Blend": "C100",
+      "Description": "透明で淡い、息の余韻",
+      "Seed": 9027,
+      "Instruct": "Tiny star spirit. A light high feminine voice, angelic and otherworldly. Quietly delighted, with crystal clear airy resonance, slow soft exhaled syllables, a little touch of breath at the end of words. Clear smooth native pronunciation."
+    },
+    {
+      "Id": "D",
+      "Name": "もちもち",
+      "Blend": "D100",
+      "Description": "鼻に少しかかる弾む声",
+      "Seed": 9201,
+      "Instruct": "A round little dumpling with a plump, youthful cartoon voice, high and slightly nasal. Very elastic musical pitch, round lips, springy rhythm, buoyant articulations, amused."
+    },
+    {
+      "Id": "E",
+      "Name": "まどろみ",
+      "Blend": "E100",
+      "Description": "ゆっくり、吐息まじり",
+      "Seed": 9344,
+      "Instruct": "The sleepy, soft high voice of a small creature tucked in a blanket. Drowsy, hushed, breathy yet voiced, very relaxed unhurried syllables, a close gentle smile."
+    },
+    {
+      "Id": "F",
+      "Name": "わんぱく",
+      "Blend": "F100",
+      "Description": "いたずら好きで、弾む高音",
+      "Seed": 9487,
+      "Instruct": "A cheeky, young, high boyish sprite, with a slightly husky bite and bright forward resonance. Fast, mischievous, lively pitch jumps and a grin, as if sharing a secret.",
+      "Rate": 91
+    },
+    {
+      "Id": "G",
+      "Name": "星雲の子",
+      "Blend": "A50  B35  C15",
+      "Description": "ふわっと丸く、小さな弾みと透明感",
+      "Seed": 9630,
+      "Instruct": "A very small fluffy magical cloud familiar. Youthful androgynous high voice, soft and very round like a marshmallow, a tiny creature's chirpy, curious lilt with a trace of airy shimmering softness. The first greeting is cozy, followed by a playful, excited little smile."
+    },
+    {
+      "Id": "H",
+      "Name": "雲まくら",
+      "Blend": "A70  B20  C10",
+      "Description": "丸さを残して、甘くやさしく",
+      "Seed": 22135,
+      "Instruct": "A tiny fluffy marshmallow cloud mascot in a Japanese fantasy story. A gentle high youthful voice, sweet and extremely rounded, warm and small, with a hint of air and a soft happy lilt. Speak at a conversational tempo, clearly and tenderly."
+    },
+    {
+      "Id": "I",
+      "Name": "こぐも",
+      "Blend": "A45  B45  C10",
+      "Description": "小獣らしい弾みを強く",
+      "Seed": 9916,
+      "Instruct": "A pocket-sized cloud critter speaking in a very high, small boyish register. A light nasal squeaky bounce with plush round vowels and just a hint of air. Quick playful curiosity, clear even at low volume.",
+      "Rate": 96
+    },
+    {
+      "Id": "J",
+      "Name": "月あかり",
+      "Blend": "A50  B10  C40",
+      "Description": "やわらかさに、澄んだ響き",
+      "Seed": 10059,
+      "Instruct": "A little moon fairy with a high, androgynous, pure clear voice. Soft and round at the center, a translucent airy head voice at the edges. Fluid, quiet, warmly curious and smiling."
+    },
+    {
+      "Id": "K",
+      "Name": "わたあめ",
+      "Blend": "A60  D40",
+      "Description": "ふかふかで弾力のある声",
+      "Seed": 10202,
+      "Instruct": "A tiny cotton candy mascot speaking in a high, very soft youthful feminine voice. Gently nasal resonance and rounded fluffy vowels. Bouncy, lilting vowels, smiling and a little bashful.",
+      "StartMs": 1170
+    },
+    {
+      "Id": "L",
+      "Name": "ひるね",
+      "Blend": "A55  E45",
+      "Description": "のんびりと丸い寝起き声",
+      "Seed": 15719,
+      "Instruct": "A tiny sleepy fluffy magical cloud familiar just awake. High-pitched small youthful feminine voice, very gentle and quiet, soft head resonance, plush rounded vowels, warm and drowsy, audible smile. Speak clearly in a natural rhythm.",
+      "CutMs": [
+        2290,
+        3830
+      ],
+      "Rate": 96
+    },
+    {
+      "Id": "M",
+      "Name": "ひらめき",
+      "Blend": "A65  F35",
+      "Description": "優しい声が、嬉しく弾む",
+      "Seed": 10488,
+      "Instruct": "A clever little fluffy familiar with a light high androgynous voice. Velvety warm rounded tone with a playful edge. A tender greeting, then a quick bright pitch rise as a new idea strikes.",
+      "EndMs": 5800,
+      "Rate": 105
+    },
+    {
+      "Id": "N",
+      "Name": "こだま",
+      "Blend": "B55  C45",
+      "Description": "小さな声に、鈴のような響き",
+      "Seed": 10631,
+      "Instruct": "A very tiny woodland spirit with a high bell-clear, delicate, distinctly small voice. Curious birdlike pitch contours, light precise diction and an airy release. Joyful but quiet.",
+      "Rate": 113
+    },
+    {
+      "Id": "O",
+      "Name": "こむぎ",
+      "Blend": "B60  F40",
+      "Description": "元気で少し得意げな小獣",
+      "Seed": 10774,
+      "Instruct": "A spirited small magical creature, high young boy voice. Compact, bright nasal twang with a hint of grain, confident fast staccato rhythm, proud and teasing.",
+      "Rate": 92
+    },
+    {
+      "Id": "P",
+      "Name": "夜のしずく",
+      "Blend": "C55  E45",
+      "Description": "静かな夜に、息の長い余韻",
+      "Seed": 10917,
+      "Instruct": "A sleepy starlight sprite with a gentle, clear, mid-high feminine voice. Airy, wistful, very close and soft, slow melodic cadence and long tapering vowels. Whisper-soft and serene but intelligible."
+    }
+  ]
+}
