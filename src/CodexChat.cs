@@ -91,7 +91,11 @@ namespace NagiDesk
         {
             if(!Available)throw new InvalidOperationException("Codex が見つかりません。OpenAI または Claude の API を選べます。");
             if(Brain.LooksLikeApiKey(msg))throw new InvalidOperationException("本文に API キーらしき文字列があります。");
-            string text=Compose(persona,mode,history,msg,name,data,memo);
+            return RunAsync(Compose(persona,mode,history,msg,name,data,memo),name,data,token);
+        }
+        // The prompt goes in through stdin. Only an image is written to the working folder.
+        internal static Task<string> RunAsync(string text,string name,string data,CancellationToken token)
+        {
             return Task.Run(async delegate {
                 string folder=Path.Combine(Path.GetTempPath(),"NagiChat-"+Guid.NewGuid().ToString("N"));
                 string image=null;

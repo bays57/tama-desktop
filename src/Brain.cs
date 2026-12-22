@@ -100,6 +100,13 @@ namespace NagiDesk
                 attachment, token, memory, null);
         }
 
+        // One small question outside the conversation. No topic, history or notes are added.
+        internal static Task<string> AskAsync(string provider, string apiKey, string instructions,
+            string question, CancellationToken token)
+        {
+            return SendAsync(Client, provider, apiKey, instructions, null, null, question, null, null, token, null);
+        }
+
         // Incremental text in wire order. The caller marshals UI updates to the dispatcher.
         internal static Task<string> StreamAsync(string provider, string apiKey, string persona,
             string mode, string[] history, string message, CancellationToken token, string memory,
@@ -164,7 +171,7 @@ namespace NagiDesk
                     }
                     else request.Headers.Add("Authorization", "Bearer " + apiKey);
 
-                    string instructions = persona + "\n" + (mode == "ゲーム制作"
+                    string instructions = mode == null ? persona : persona + "\n" + (mode == "ゲーム制作"
                         ? "今はゲーム制作の相談中。実際に遊ぶ人の気持ちを大事に。"
                         : "今は日常の会話。こちらからゲーム制作に結び付けず、目の前の話を楽しんで。")
                         + "\nこのチャットでできるのは会話と渡された資料の読解のみ。画面やファイルは今回添付された範囲だけ見える。"
@@ -182,7 +189,11 @@ namespace NagiDesk
                     turns.Add(new { role = "user", content = UserContent(json, claude, message, fileName, attachment) });
 
                     bool stream = delta != null;
-                    string payload = claude
+                    // Thinking counts towards max_tokens, and a small question needs little of it.
+                    string payload = claude && mode == null
+                        ? json.Serialize(new { model = "claude-opus-5-5", system = instructions, messages = turns,
+                            max_tokens = 2048, output_config = new { effort = "low" }, stream })
+                        : claude
                         ? json.Serialize(new { model = "claude-opus-5-5", system = instructions,
                             messages = turns, max_tokens = 2048, stream })
                         : json.Serialize(new { model = "gpt-6.3-astra", instructions, input = turns,

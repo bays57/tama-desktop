@@ -50,7 +50,7 @@ namespace NagiDesk
                     if(failure!=null)throw failure;
                     CheckPersonality(host.personalityDialog==null&&host.entry.Text=="そのまま残す","closed and kept draft");
                     if(i==0)CheckPersonality(host.persona==original&&Notebook.LoadPrivate(host.personalityKey)=="","cancel without writing");
-                    else CheckPersonality(host.persona.Contains("花を見る相棒")&&host.profile.Cute==3&&
+                    else CheckPersonality(host.persona.Contains("花を見る相棒")&&host.persona.Contains("・質問で終わらない")&&host.profile.Cute==3&&
                         host.profile.Memories=="秋の散歩"&&!host.persona.Contains("秋の散歩"),"save from UI");
                 }
             }finally{host.Finish();Notebook.SavePrivate(host.personalityKey,"");}
@@ -67,11 +67,11 @@ namespace NagiDesk
                     tabs[i].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));UpdateLayout();
                     CheckPersonality(body.Content==pages[i]&&pages[i].ActualWidth>0,"switch page");
                 }
-                memories.Text="秋の散歩";likes.Text="梨";
+                memories.Text="秋の散歩";likes.Text="梨";orders.Text="返事は一文";
                 reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 CheckPersonality(sliders[0].Value==4&&sliders[1].Value==5&&sliders[2].Value==5&&
-                    likes.Text==new Personality().Likes&&memories.Text=="秋の散歩","reset preserves memories");
-                bond.Text="花を見る相棒";sliders[0].Value=3;
+                    likes.Text==new Personality().Likes&&orders.Text==""&&memories.Text=="秋の散歩","reset preserves memories");
+                bond.Text="花を見る相棒";orders.Text="質問で終わらない";sliders[0].Value=3;
                 Height=420;SelectPage(1);UpdateLayout();
                 CheckPersonality(body.ScrollableHeight>0&&save.IsVisible,"compact window scrolls");
                 if(pass==0){Close();return;}
@@ -101,7 +101,7 @@ namespace NagiDesk
             };
             var custom=new Personality{
                 Cute=2,Empathy=3,Candor=4,Bond="天文部の相棒",Likes="青い金平糖",Feelings="うれしいと早口",
-                Speech="語尾はだね",Examples="僕の勝ちだね",Extra="雨の日は鼻歌",Memories="一緒に夏の大三角を見た"
+                Speech="語尾はだね",Examples="僕の勝ちだね",Extra="雨の日は鼻歌",Orders="返事は二文まで",Memories="一緒に夏の大三角を見た"
             };
             string initial=null,dragon=null;
             try{
@@ -115,7 +115,7 @@ namespace NagiDesk
                         CheckPersonality(host.TrySavePersonality(tweak,out error)&&host.persona!=initial,"slider affects instructions");
                     }
                     CheckPersonality(host.TrySavePersonality(custom,out error),"save custom profile");
-                    foreach(var field in new[]{custom.Bond,custom.Likes,custom.Feelings,custom.Speech,custom.Examples,custom.Extra})
+                    foreach(var field in new[]{custom.Bond,custom.Likes,custom.Feelings,custom.Speech,custom.Examples,custom.Extra,custom.Orders})
                         CheckPersonality(host.persona.Contains(field),"edited text reaches the next prompt");
                     CheckPersonality(host.entry.Text=="下書き"&&host.History.Count==2&&host.History[1]=="返事","preserve draft and thread");
                     CheckPersonality(host.ApplyLook(true),"switch appearance");
@@ -127,6 +127,7 @@ namespace NagiDesk
                     string fakeKey="sk-"+new string('X',24);
                     foreach(var bad in new[]{new Personality{Cute=0},new Personality{Empathy=6},new Personality{Candor=-1},
                         new Personality{Likes=new string('あ',5000)},new Personality{Extra=fakeKey},new Personality{Memories=fakeKey},
+                        new Personality{Orders=new string('あ',Personality.OrdersLimit+1)},new Personality{Orders=fakeKey},
                         new Personality{Examples="ghp_"+new string('X',24)}}){
                         CheckPersonality(!host.TrySavePersonality(bad,out error)&&!String.IsNullOrWhiteSpace(error)&&
                             !error.Contains(fakeKey),"reject invalid settings without echoing secrets");
@@ -152,6 +153,10 @@ namespace NagiDesk
                 });
                 session(host=>CheckPersonality(!host.personalityUnreadable&&host.persona==initial&&
                     String.IsNullOrEmpty(host.profile.Memories),"reset survives restart"));
+                // Profiles saved before speaking orders existed have no such field.
+                Notebook.SavePrivate(store,"{\"Cute\":3,\"Empathy\":5,\"Candor\":5,\"Extra\":\"雨の日は鼻歌\"}");
+                session(host=>CheckPersonality(!host.personalityUnreadable&&host.profile.Cute==3&&host.profile.Orders==""&&
+                    host.persona.Contains("雨の日は鼻歌")&&!host.persona.Contains("話し方の注文"),"older profile"));
                 const string broken="{broken";
                 Notebook.SavePrivate(store,broken);
                 session(host=>CheckPersonality(host.personalityUnreadable&&host.persona==initial&&

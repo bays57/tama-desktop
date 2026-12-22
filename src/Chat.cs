@@ -163,7 +163,8 @@ namespace NagiDesk
         public event Action RequestHide,RequestQuit;
         bool DemoMode{get{return provider.SelectedIndex==0;}}
         string Mode{get{return mode==0?"日常":"ゲーム制作";}}
-        List<string> History{get{return threads[provider.SelectedIndex*2+mode];}}
+        int Slot{get{return provider.SelectedIndex*2+mode;}}
+        List<string> History{get{return threads[Slot];}}
         bool DirectMode{get{return provider.SelectedIndex==5;}}
         bool LiveMode{get{return provider.SelectedIndex==4||DirectMode;}}
         bool WithKey{get{return provider.SelectedIndex==1||provider.SelectedIndex==2||provider.SelectedIndex==4;}}
@@ -290,14 +291,15 @@ namespace NagiDesk
         {
             Pause();
             if(draftIndex>=0)drafts[draftIndex]=entry.Text;
-            mode=next;draftIndex=provider.SelectedIndex*2+mode;
+            mode=next;draftIndex=Slot;
             entry.IsUndoEnabled=false;entry.Text=drafts[draftIndex]??"";entry.CaretIndex=entry.Text.Length;entry.IsUndoEnabled=true;RemoveAttachment();
             placeholder.Text=LiveMode?"通話中の字幕がここに表示されます":"たまと話す…";
             Pick(chatMode,next==0);Pick(gameMode,next==1);
             apiRow.Visibility=WithKey?Visibility.Visible:Visibility.Collapsed;
             gameRow.Visibility=mode==1&&!LiveMode?Visibility.Visible:Visibility.Collapsed;
             logAgain.IsEnabled=logPath!=null;
-            UpdateInfo();RenderHistory();SetStatus();Controls();FocusEntry();
+            string news=OpenTalk();
+            UpdateInfo();RenderHistory();SetStatus(news);Controls();FocusEntry();
         }
         void Message(string text,bool user)
         {
@@ -342,6 +344,7 @@ namespace NagiDesk
                     var caption=Label(History[j],12,"#216258",true);Pad(caption,2,2,0,4);lines.Children.Add(caption);
                 }else Message(History[j],j%2==0);
             }
+            if(held[Slot])Aside("保存した会話を読み込めません。元のデータは残してあり、この会話は自動保存していません。アプリを開き直しても同じときは、「•••」の「この会話をリセット」で消すと自動保存を再開します。",true);
             scroll.ScrollToEnd();
         }
         void SetStatus(string s=null,bool error=false)
@@ -391,8 +394,11 @@ namespace NagiDesk
                     File.WriteAllText(dlg.FileName,sb.ToString(),new UTF8Encoding(true));SetStatus("この会話を保存しました。");
                 }catch{SetStatus("保存できませんでした。保存先を確認してください。",true);}
             };menu.Items.Add(save);
-            var clear=new MenuItem{Header="この会話をリセット",IsEnabled=History.Count>0};
-            clear.Click+=delegate{if(MessageBox.Show(this,"今の会話をリセットしますか？","たま",MessageBoxButton.YesNo,MessageBoxImage.Question)==MessageBoxResult.Yes){Pause();entry.Clear();History.Clear();SetMode(mode);}};
+            var clear=new MenuItem{Header="この会話をリセット",IsEnabled=History.Count>0||held[Slot]};
+            clear.Click+=delegate{
+                string question="今の会話をリセットしますか？"+(talks==null||DemoMode?"":"\n自動保存した分も消えます。");
+                if(MessageBox.Show(this,question,"たま",MessageBoxButton.YesNo,MessageBoxImage.Question)==MessageBoxResult.Yes)ResetTalk();
+            };
             menu.Items.Add(clear);
             var exit=new MenuItem{Header="たまを終了"};exit.Click+=delegate{RequestQuit();};menu.Items.Add(exit);menu.IsOpen=true;
         }
@@ -425,6 +431,11 @@ namespace NagiDesk
             if(Regex.IsMatch(text,@"^(?:今日も|いつも|どうも|本当に|ほんとに|すごく|とても|めっちゃ|やっぱり)*(?:ありがとう(?:ございます|ございました)?|感謝(?:してる|します)?|助かった|かわいい|可愛い)(?:なあ|な|ね|よ|です|だね|タマ|たま)?$"))return "happy";
             return null;
         }
-        public void Finish(){closing=true;Sync.Dispose();Pause();if(localMic!=null)localMic.Dispose();voice.Dispose();key.Clear();Close();}
+        public void Finish(){
+            closing=true;Sync.Dispose();Pause();
+            if(judging!=null)judging.Cancel();
+            if(talks!=null)talks.Flush(3000);
+            if(localMic!=null)localMic.Dispose();voice.Dispose();key.Clear();Close();
+        }
     }
 }

@@ -136,10 +136,15 @@ namespace NagiDesk
             if(Brain.LooksLikeApiKey(message))message="（認証情報を非表示）";
             int n=History.Count;
             if(n==0&&!user){History.Add("（通話開始）");n++;}
-            if(user==(n%2==0))History.Add(message);
-            else History[n-1]+="\n"+message;
-            if(History.Count>80)History.RemoveRange(0,2);
-            RenderHistory();
+            string asked=null,before="";
+            if(user==(n%2==0)){
+                if(!user){asked=History[n-1];if(n>1)before=History[n-2];}
+                History.Add(message);
+            }else History[n-1]+="\n"+message;
+            if(History.Count>TalkLog.Lines)History.RemoveRange(0,2);
+            SaveTalk();RenderHistory();
+            // The first line of a reply completes the user's turn. Later lines only extend the reply.
+            if(asked!=null)ListenForOrder(before,asked);
         }
         void Caption(string text){entry.Text=text;entry.CaretIndex=text.Length;entry.ScrollToEnd();}
         void LiveEvent(string kind,string value)

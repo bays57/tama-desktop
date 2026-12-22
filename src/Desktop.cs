@@ -56,6 +56,7 @@ namespace NagiDesk
             pet.ToolTip="クリックで会話  •  ドラッグで移動\n上にスクロールで拡大、下で縮小  •  右クリックでメニュー";
             ToolTipService.SetInitialShowDelay(pet,1500);
             chat=new Chat(Motion);
+            chat.Remember();
             if(selectStar)chat.ApplyLook(false);
             chat.RoamChanged+=SetRoam;
             actor=new Familiar(chat.DragonLook);
