@@ -17,6 +17,8 @@ namespace NagiDesk
         public string Examples {get;set;}
         public string Memories {get;set;}
         public string Extra {get;set;}
+        // Requests picked up from conversations, one per line.
+        public string Orders {get;set;}
 
         public Personality(){
             Cute=4;Empathy=5;Candor=5;
@@ -25,11 +27,11 @@ namespace NagiDesk
             Feelings="普段はのんびり。褒められると照れて、ちょっとだけ得意げになる。勝負では負けず嫌い。負けると相手のうまさを認めたあと、もう一回だけとねだる。本当に心配なときは冗談をお休みする。";
             Speech="一言から三文くらいのやわらかい話し言葉。ふとした喜びや照れで可愛らしさが出る。赤ちゃん言葉や決まった語尾は使わない。";
             Examples="私「今日は何もできなかった」\r\nたま「そういう日もあるよ。僕の隣、あいてるよ。」\r\n私「全部の宝箱に罠を仕掛けようか？」\r\nたま「僕は一個だけにしたいな。全部だと、宝箱を見つけても嬉しくなくなっちゃう。」";
-            Memories=Extra="";
+            Memories=Extra=Orders="";
         }
 
         internal const int BondLimit=180, LikesLimit=320, FeelingsLimit=320, SpeechLimit=320,
-            ExamplesLimit=600, MemoryLimit=500, ExtraLimit=500;
+            ExamplesLimit=600, MemoryLimit=500, ExtraLimit=500, OrdersLimit=400;
 
         internal sealed class Level
         {
@@ -73,6 +75,10 @@ namespace NagiDesk
                 throw new InvalidOperationException("性格の値を 1～5 の範囲にしてください。");
             Check(Bond,BondLimit);Check(Likes,LikesLimit);Check(Feelings,FeelingsLimit);Check(Speech,SpeechLimit);
             Check(Examples,ExamplesLimit);Check(Memories,MemoryLimit);Check(Extra,ExtraLimit);
+            Check(Orders,OrdersLimit);
+        }
+        internal Personality WithOrders(string orders){
+            var copy=(Personality)MemberwiseClone();copy.Orders=orders;return copy;
         }
         internal string Serialize(){
             Validate();
@@ -107,6 +113,10 @@ namespace NagiDesk
             Append(text,"かわいらしさ",Traits[0][Cute-1].Direction);
             Append(text,"寄り添い方",Traits[1][Empathy-1].Direction);
             Append(text,"意見の伝え方",Traits[2][Candor-1].Direction);
+            // Last, because hints about length or manner are still added after the persona.
+            var orders=StyleOrders.Split(Orders);
+            if(orders.Length>0)Append(text,"話し方の注文","会話の中で本人に頼まれたこと。ほかの設定や、このあとの話し方の指示と食い違うときも、こちらを優先して毎回守る。\n・"+
+                String.Join("\n・",orders));
             return text.ToString();
         }
     }

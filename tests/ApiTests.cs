@@ -203,6 +203,9 @@ namespace NagiDesk
                 turns = ReadTurns(f, true);
                 Check(turns.Length == 1 && !f.Payload.Contains("personal_notes") &&
                     !f.Payload.Contains("private-note") && !f.Payload.Contains("file-text"), "no carry-over");
+                Call(client, "anthropic", null);
+                Check(ReadTurns(f, true).Length == 1 && f.Payload.Contains("\"system\":\"persona\"") &&
+                    f.Payload.Contains("\"effort\":\"low\""), "small question to Claude");
                 Call(client, "anthropic", "ゲーム制作", Notes, history, "shot.JPG", "ZmFrZQ==");
                 turns = ReadTurns(f, true);
                 Check(!((Map)turns[1]).ContainsKey("phase"), "Claude history");
@@ -211,6 +214,8 @@ namespace NagiDesk
                 Check((string)image["media_type"] == "image/jpeg" && (string)image["data"] == "ZmFrZQ==", "Claude image");
                 CheckNotes((string)((Map)parts[1])["text"]);
                 f.Body = OpenReply;
+                Call(client, mode: null);
+                Check(ReadTurns(f, false).Length == 1 && f.Payload.Contains("\"instructions\":\"persona\""), "small question to Astra");
                 string png = Convert.ToBase64String(new byte[2 * 1024 * 1024]);
                 Call(client, file: "shot.PNG", data: png);
                 parts = (object[])((Map)ReadTurns(f, false)[0])["content"];

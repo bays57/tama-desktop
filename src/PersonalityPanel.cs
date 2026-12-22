@@ -12,7 +12,7 @@ namespace NagiDesk
     internal sealed partial class Chat
     {
         PersonalityDialog personalityDialog;
-        internal bool CanEditPersonality {get{return CanLink&&!inCall;}}
+        internal bool CanEditPersonality {get{return CanLink&&!inCall&&judging==null;}}
         internal void OpenPersonality(string preview=null){
             if(personalityDialog!=null){personalityDialog.Activate();return;}
             if(preview==null&&!CanEditPersonality)return;
@@ -36,7 +36,7 @@ namespace NagiDesk
             readonly Slider[] sliders=new Slider[3];
             readonly TextBlock[] replies=new TextBlock[3];
             readonly TextBlock notice=Label("",12,Muted);
-            readonly TextBox bond,likes,feelings,speech,examples,memories,extra;
+            readonly TextBox bond,likes,feelings,speech,examples,memories,orders,extra;
             readonly Button reset,save;
             const string Notice="この PC に暗号化して保存し、会話のたびに選んだ AI に送ります。";
             const string Warning="前の設定を読めませんでした。保存すると上書きします。";
@@ -132,6 +132,8 @@ namespace NagiDesk
                 Tip(2,"「私」と「たま」のやり取りを書いてください。お手本は話し方の参考に使い、思い出とは区別します。");
                 memories=Field(3,"共通の記憶",Personality.MemoryLimit,111);
                 Tip(3,"ここに書いた内容は、日常・ゲーム制作・通話で共通です。すべての接続先に送ってよい内容だけを書いてください。接続先ごとに残す内容は、会話画面の「メモ」へ。");
+                orders=Field(3,"話し方の注文",Personality.OrdersLimit,92);
+                Tip(3,"会話で「もっと短く話して」のように頼むと、ここに自動で加わり、次からずっと守ります。1行に1つずつ、直したり消したりできます。");
                 extra=Field(3,"その他のこだわり",Personality.ExtraLimit,112);
                 Tip(3,"例　うまくいった日は、一緒に小さなお祝いを考えてほしい。");
                 Fill(host.profile);SelectPage(0);
@@ -216,7 +218,8 @@ namespace NagiDesk
             void Fill(Personality p){
                 sliders[0].Value=p.Cute;sliders[1].Value=p.Empathy;sliders[2].Value=p.Candor;
                 bond.Text=p.Bond;likes.Text=p.Likes;feelings.Text=p.Feelings;
-                speech.Text=p.Speech;examples.Text=p.Examples;memories.Text=p.Memories;extra.Text=p.Extra;
+                speech.Text=p.Speech;examples.Text=p.Examples;memories.Text=p.Memories;
+                orders.Text=p.Orders;extra.Text=p.Extra;
             }
             void Inform(string text,bool error=false){
                 notice.Foreground=B(error?"#943C30":Muted);notice.Text=text;
@@ -231,7 +234,7 @@ namespace NagiDesk
                 var draft=new Personality{
                     Cute=(int)sliders[0].Value,Empathy=(int)sliders[1].Value,Candor=(int)sliders[2].Value,
                     Bond=bond.Text,Likes=likes.Text,Feelings=feelings.Text,Speech=speech.Text,
-                    Examples=examples.Text,Memories=memories.Text,Extra=extra.Text
+                    Examples=examples.Text,Memories=memories.Text,Orders=orders.Text,Extra=extra.Text
                 };
                 string error;
                 if(!host.TrySavePersonality(draft,out error)){Inform(error,true);return;}

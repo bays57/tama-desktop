@@ -19,7 +19,7 @@ namespace NagiDesk
             if(!String.IsNullOrWhiteSpace(profile.Memories))memo+=" ＋ 共通の記憶";
             info.Text=DirectMode?"Codex 利用枠　·　音声と直近6往復"+memo+"を OpenAI に送信":LiveMode?"GPT-Live 1.2　·　音声と直近6往復"+memo+"を OpenAI に送信　·　有料":DemoMode?"オフライン  ·  定型の返事だけでお試し中":
                 (UseCodex?"Codex 利用枠":"従量課金")+"  ·  "+(UseCodex?"OpenAI":ProviderName)+" に入力・直近6往復・添付"+memo+"を送信";
-            info.ToolTip=info.Text;
+            info.ToolTip=info.Text+(talks==null||DemoMode?"":"\n会話はこの PC に暗号化して自動保存します。");
         }
         void EditNote()
         {

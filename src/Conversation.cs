@@ -188,8 +188,9 @@ namespace NagiDesk
                 string feeling=TakeExpression(ref result);
                 if(String.IsNullOrWhiteSpace(result))throw new InvalidOperationException("返事を受け取れませんでした。もう一度お試しください。");
                 History.Add(msg+(watch!=null?"\n［ゲーム画面］":a==null?"":"\n添付　"+a.Name));History.Add(result);
-                if(History.Count>80)History.RemoveRange(0,2);
-                RemoveAttachment();entry.Clear();RenderHistory();SetStatus();
+                if(History.Count>TalkLog.Lines)History.RemoveRange(0,2);
+                SaveTalk();RemoveAttachment();entry.Clear();RenderHistory();SetStatus();
+                ListenForOrder(hist.Length>0?hist[hist.Length-1]:"",msg);
                 var action=request=="snack"?"idle":request??feeling;
                 if(action==null&&DemoMode&&a==null&&Regex.IsMatch(msg,@"^(?:ほっぺ|マシュマロ|もちもち|しっぽ|肉球)[！!。？?]*$"))action="happy";
                 if(handsFree||sound.IsChecked==true)ReadReply(result,action);

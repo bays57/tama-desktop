@@ -133,8 +133,8 @@ namespace NagiDesk
                         if(count>=2&&History[count-1]==result)return;
                         History.Add(GameShot.Marker+" "+frame.Utc.ToLocalTime().ToString("HH:mm:ss"));
                         History.Add(result);
-                        if(History.Count>80)History.RemoveRange(0,2);
-                        RenderHistory();
+                        if(History.Count>TalkLog.Lines)History.RemoveRange(0,2);
+                        SaveTalk();RenderHistory();
                         if(inCall){
                             current=new LocalAnswer{Completed=true,Automatic=true,Answer=result,Action=action};
                             current.Stop.Dispose();
