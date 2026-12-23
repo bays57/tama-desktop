@@ -1,5 +1,4 @@
 using System;
-using System.Windows.Controls;
 
 namespace NagiDesk
 {
@@ -8,7 +7,6 @@ namespace NagiDesk
         const string LookKey="appearance-v1";
         internal bool DragonLook {get;private set;}
         internal event Action<bool> LookChanged;
-        readonly Image portrait=new Image();
         string LookName{get{return DragonLook?"青晶の竜":"星雲の子";}}
         readonly string originalPersona;
         string persona;
@@ -25,7 +23,6 @@ namespace NagiDesk
         }
         void SetAppearance(bool dragon){
             DragonLook=dragon;persona=profile.Compose(originalPersona,dragon);
-            portrait.Source=Familiar.Portrait(dragon);
         }
         internal bool ApplyLook(bool dragon){
             if(dragon==DragonLook)return true;

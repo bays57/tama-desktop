@@ -15,8 +15,7 @@ try {
         "/reference:$env:SystemRoot\System32\WinMetadata\Windows.Graphics.winmd",
         "/reference:$env:SystemRoot\System32\WinMetadata\Windows.Foundation.winmd")
     foreach ($res in 'Star.png','Tama-Smile.png','Tama.mesh','Tama.trim','StarRest.png','StarJoy.png','StarThink.png','Dragon.png','Dragon.mesh') { $cscArgs += "/resource:art\$res,$res" }
-    if (Test-Path -LiteralPath 'src\Tama.ico') { $cscArgs += '/win32icon:src\Tama.ico' }
-    $cscArgs += '/resource:src\Dragon.ico,Dragon.ico'
+    $cscArgs += @('/win32icon:src\Tama.ico','/resource:src\Tama.ico,Tama.ico')
     $cscArgs += '/resource:voice\designs.json,TamaVoices.json'
     foreach ($id in 'ABCDEFGHIJKLMNOP'.ToCharArray()) {
         $cscArgs += "/resource:voice\designs\$id.wav,TamaVoice.$id.wav"
