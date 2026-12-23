@@ -32,6 +32,7 @@ namespace NagiDesk
             send.Content=handsFree?"通話終了":LiveMode?"通話開始":busy?"中止":"送信";
             send.Background=B(handsFree?"#9A4145":Accent);
             send.ToolTip=handsFree?"Esc でも終了できます。":LiveMode||busy?null:"Enter でも送信できます。改行は Shift ＋ Enter です。";
+            shut.ToolTip="会話画面を閉じる"+(handsFree?"（通話は続きます）":watch!=null?"（画面の共有は止まります）":"");
             SharingControls(editable);
             RefreshLink();
         }
@@ -52,16 +53,20 @@ namespace NagiDesk
             ++session;EndDuplex();voice.Stop();handsFree=listening=playing=false;
             Controls();move("idle");SetStatus();
         }
-        void VoiceError(string err)
+        // Mute when the voice itself is what failed.
+        void VoiceError(string err,bool mute=false)
         {
+            bool call=handsFree;
             StopWatching();StopAudio();
             // A stored key that may have been refused has to be within reach again.
             if(WithKey&&Regex.IsMatch(err,"API ?キー.*確認")){editKey=true;ShowKey();}
             SetStatus(err,true);
+            if(call)CallEnded(mute?null:"ごめん、通話が切れちゃった。続けるなら、もう一度かけてね。");
+            else if(!OnScreen&&News==null)News="返事に失敗しました";
         }
-        Action<string> ErrorFor(int id)
+        Action<string> ErrorFor(int id,bool mute=false)
         {
-            return delegate(string error){if(!closing&&id==session)VoiceError(error);};
+            return delegate(string error){if(!closing&&id==session)VoiceError(error,mute);};
         }
         void ToggleListen()
         {
@@ -146,6 +151,7 @@ namespace NagiDesk
                 bool finished=handsFree;
                 if(finished)StopWatching();
                 handsFree=false;Controls();SetStatus(finished?"音声会話を終了しました。":null);
+                if(finished&&action!="sleep")CallEnded(TimesUp);
                 return;
             }
             SetStatus("次のひとことを待っています…");
@@ -191,6 +197,7 @@ namespace NagiDesk
                 History.Add(msg+(watch!=null?"\n［ゲーム画面］":a==null?"":"\n添付　"+a.Name));History.Add(result);
                 if(History.Count>TalkLog.Lines)History.RemoveRange(0,2);
                 SaveTalk();RemoveAttachment();entry.Clear();RenderHistory();SetStatus();
+                if(!OnScreen&&!handsFree)News="返事が届きました";
                 ListenForOrder(hist.Length>0?hist[hist.Length-1]:"",msg);
                 var action=request=="snack"?"idle":request??feeling;
                 if(action==null&&DemoMode&&a==null&&Regex.IsMatch(msg,@"^(?:ほっぺ|マシュマロ|もちもち|しっぽ|肉球)[！!。？?]*$"))action="happy";
@@ -216,7 +223,7 @@ namespace NagiDesk
             SpeakReply(result,delegate{
                 if(closing||id!=session||!playing)return;
                 move("speak");SetStatus("読み上げ中　·　Esc で停止");
-            },delegate{AfterSpeech(action,id);},ErrorFor(id));
+            },delegate{AfterSpeech(action,id);},ErrorFor(id,true));
         }
     }
 }
