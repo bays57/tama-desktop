@@ -40,7 +40,7 @@ namespace NagiDesk
                 Check((string)thread["developerInstructions"]==directions&&(string)voice["realtimeStartInstructions"]==directions,"same character on both paths");
                 Check(persona.Contains("「たま」")&&directions.Contains("ひらがなで「たま」")&&!directions.Contains("タマ"),"hiragana name in text and voice");
                 Check(directions.Contains("星のクッキー")==!dragon,"cookie belongs to the star child only");
-                Check(directions.Contains(persona)&&directions.Contains("僕")&&directions.Contains(style.Acting)&&
+                Check(directions.Contains(persona.Trim())&&directions.Contains("僕")&&directions.Contains(style.Acting)&&
                       directions.Contains(dragon?"青晶の竜":"星雲の子")&&!directions.Contains(dragon?"星雲の子":"青晶の竜"),"look and style");
                 Check(directions.Contains(mode)&&directions.Contains(mode=="日常"?"自分の好み":"僕ならどう遊ぶか"),"mode");
                 Check(!directions.Contains(marker)&&!directions.Contains("user-message-"),"memory is not privileged");

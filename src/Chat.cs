@@ -57,7 +57,7 @@ namespace NagiDesk
             MikeIcon="M9,2 A2.5,2.5 0 0 0 6.5,4.5 V8 A2.5,2.5 0 0 0 11.5,8 V4.5 A2.5,2.5 0 0 0 9,2 Z M4,8 A5,5 0 0 0 14,8 M9,13 V16 M6.5,16 H11.5";
         static Button IconBtn(string shape,string name,Action act)
         {
-            var b=Btn("",act,Pale,Ink);b.Width=36;b.Height=32;b.Padding=new Thickness(0);
+            var b=Btn("",act,Pale,Ink);b.Width=b.Height=36;b.Padding=new Thickness(0);
             Mark(b,shape,name);return b;
         }
         static void Mark(Button b,string shape,string name)
@@ -159,9 +159,9 @@ namespace NagiDesk
     <Setter.Value>
       <ControlTemplate TargetType='ComboBox'>
         <Grid>
-          <Border x:Name='frame' CornerRadius='6' Padding='6,2,8,3' Background='Transparent'>
+          <Border x:Name='frame' CornerRadius='6' Padding='8,4' Background='Transparent'>
             <DockPanel>
-              <Path DockPanel.Dock='Right' VerticalAlignment='Center' Margin='7,1,0,0'
+              <Path DockPanel.Dock='Right' VerticalAlignment='Center' Margin='8,0,0,0'
                     Stroke='{TemplateBinding Foreground}' StrokeThickness='1.3' Data='M0,0 L4,4 L8,0'/>
               <ContentPresenter Content='{TemplateBinding SelectionBoxItem}' VerticalAlignment='Center'/>
             </DockPanel>
@@ -224,7 +224,7 @@ namespace NagiDesk
         readonly TextBox entry=new TextBox();
         readonly ComboBox provider=new ComboBox();
         readonly TextBlock placeholder;
-        readonly ProgressBar meter=new ProgressBar{Minimum=0,Maximum=1,Height=4,Margin=new Thickness(18,0,18,8),
+        readonly ProgressBar meter=new ProgressBar{Minimum=0,Maximum=1,Height=4,Margin=new Thickness(20,0,20,8),
             Foreground=B("#656CB3"),Background=B("#E3E0ED"),BorderThickness=new Thickness(0),Visibility=Visibility.Collapsed};
         readonly TextBlock status=Label("",12,Muted);
         readonly Button chatMode,gameMode,attach,send,mike,chip,typing;
@@ -275,20 +275,23 @@ namespace NagiDesk
                 BorderThickness=new Thickness(1),BorderBrush=B("#CAC0CA"),Margin=new Thickness(10),
                 Effect=new DropShadowEffect{Color=Color.FromRgb(20,42,52),Opacity=.17,BlurRadius=17,ShadowDepth=2,Direction=270}};
             Content=frame;
+            // Sizes and gaps in this window are multiples of 4, a border included. They stay whole pixels at 125, 150 and 175 %.
+            // With others, rounding leaves a button less room than it needs, and its edge is cut.
             var layout=new DockPanel();frame.Child=layout;
             var title=new DockPanel();
-            var header=new Border{Child=title,Background=B(Ink),CornerRadius=new CornerRadius(17,17,0,0),Padding=new Thickness(15,9,10,9)};
+            var header=new Border{Child=title,Background=B(Ink),CornerRadius=new CornerRadius(17,17,0,0),Padding=new Thickness(16,8,12,8)};
             Place(layout,header,Dock.Top);
             portrait.Width=portrait.Height=44;portrait.Stretch=Stretch.Uniform;
             RenderOptions.SetBitmapScalingMode(portrait,BitmapScalingMode.HighQuality);
-            Pad(portrait,0,0,6,0);Place(title,portrait,Dock.Left);
+            Pad(portrait,0,0,4,0);Place(title,portrait,Dock.Left);
             portrait.Cursor=Cursors.Hand;portrait.ToolTip="姿の設定";
             portrait.MouseLeftButtonDown+=delegate(object s,MouseButtonEventArgs e){e.Handled=true;OpenLooks();};
             shut=Btn("×",delegate{RequestHide();},Ink,Page,18);Place(title,shut,Dock.Right);
             options=Btn("設定",ShowOptions,Ink,Page);options.ToolTip="たまの設定、この会話のメモ・保存・リセット";Place(title,options,Dock.Right);
-            hands=Btn("声で話す",ToggleConversation,"#485379",Page);hands.Padding=new Thickness(13,5,13,5);hands.VerticalAlignment=VerticalAlignment.Center;Pad(hands,6,0,3,0);Place(title,hands,Dock.Right);
+            hands=Btn("声で話す",ToggleConversation,"#485379",Page);hands.VerticalAlignment=VerticalAlignment.Center;Pad(hands,8,0,4,0);Place(title,hands,Dock.Right);
+            shut.Padding=options.Padding=new Thickness(8,4,8,4);hands.Padding=new Thickness(12,4,12,4);hands.MinHeight=32;
             var who=new StackPanel{VerticalAlignment=VerticalAlignment.Center};title.Children.Add(who);
-            var name=Label("たま",18,Page,true);name.FontFamily=new FontFamily("Yu Mincho, Yu Gothic UI");Pad(name,6,0,0,0);who.Children.Add(name);
+            var name=Label("たま",18,Page,true);name.FontFamily=new FontFamily("Yu Mincho, Yu Gothic UI");Pad(name,8,0,0,0);who.Children.Add(name);
             provider.Style=ConnectionStyle;provider.FontSize=12;provider.HorizontalAlignment=HorizontalAlignment.Left;
             AutomationProperties.SetName(provider,"会話に使う AI");
             provider.ItemsSource=new[]{
@@ -307,31 +310,31 @@ namespace NagiDesk
                 if(WithKey){LoadKey();if(retained!=""&&retained!=key.Password)key.Password=retained;if(IsActive&&key.Password.Length==0)key.Focus();}
             };
 
-            var line=new DockPanel{LastChildFill=false};Pad(line,16,11,16,11);Place(layout,line,Dock.Top);
+            var line=new DockPanel{LastChildFill=false};Pad(line,16,12,16,12);Place(layout,line,Dock.Top);
             chatMode=Btn("日常",delegate{if(mode!=0)SetMode(0);else FocusEntry();});
             gameMode=Btn("ゲーム制作",delegate{if(mode!=1)SetMode(1);else FocusEntry();});
-            chatMode.Padding=gameMode.Padding=new Thickness(14,4,14,4);chatMode.MinHeight=gameMode.MinHeight=27;
+            chatMode.Padding=gameMode.Padding=new Thickness(12,0,12,0);chatMode.MinHeight=gameMode.MinHeight=24;
             var topics=new StackPanel{Orientation=Orientation.Horizontal};topics.Children.Add(chatMode);topics.Children.Add(gameMode);
-            Place(line,new Border{Child=topics,Background=B(Pale),CornerRadius=new CornerRadius(10),Padding=new Thickness(3)},Dock.Left);
+            Place(line,new Border{Child=topics,Background=B(Pale),CornerRadius=new CornerRadius(10),Padding=new Thickness(4)},Dock.Left);
             BuildSharing(line,layout);
-            Pad(apiRow,16,0,16,11);Place(layout,apiRow,Dock.Top);
-            var label=Label("API キー",12,Ink,true);Pad(label,0,0,9,0);Place(apiRow,label,Dock.Left);
+            Pad(apiRow,16,0,16,12);Place(layout,apiRow,Dock.Top);
+            var label=Label("API キー",12,Ink,true);Pad(label,0,0,8,0);Place(apiRow,label,Dock.Left);
             key.FontSize=14;key.Padding=new Thickness(6,4,6,4);key.MaxLength=512;key.BorderBrush=B("#C4BDCF");key.VerticalContentAlignment=VerticalAlignment.Center;
             key.ToolTip="「保存」を押した場合だけ、この Windows ユーザー用に暗号化して保存します。";
-            keep=Btn("保存",ChangeKey,Pale,Ink,12);Pad(keep,7,0,0,0);Place(apiRow,keep,Dock.Right);
+            keep=Btn("保存",ChangeKey,Pale,Ink,12);keep.Padding=new Thickness(12,4,12,4);keep.MinHeight=32;Pad(keep,8,0,0,0);Place(apiRow,keep,Dock.Right);
             key.PreviewKeyDown+=delegate(object s,KeyEventArgs e){if(e.Key==Key.Enter){e.Handled=true;FocusEntry();}};
             key.PasswordChanged+=delegate{typedKey=true;KeyCaption();};
             apiRow.Children.Add(key);
             BuildSyncRow(layout);
 
             var input=new StackPanel();
-            var inputBox=new Border{Child=input,Margin=new Thickness(16,12,16,15),Padding=new Thickness(11,8,8,8),Background=Brushes.White,
+            var inputBox=new Border{Child=input,Margin=new Thickness(16,12,16,16),Padding=new Thickness(11,7,7,7),Background=Brushes.White,
                 BorderThickness=new Thickness(1),BorderBrush=B("#CEC9DA"),CornerRadius=new CornerRadius(12)};
             Place(layout,inputBox,Dock.Bottom);
             chip=Btn("",InspectAttachment,"#EFE5CE",Ink,12);chip.HorizontalAlignment=HorizontalAlignment.Left;
-            chip.Visibility=Visibility.Collapsed;Pad(chip,0,1,0,7);input.Children.Add(chip);
+            chip.Padding=new Thickness(12,4,12,4);chip.MinHeight=32;chip.Visibility=Visibility.Collapsed;Pad(chip,0,0,0,8);input.Children.Add(chip);
             entry.MaxLength=6000;entry.FontSize=14;entry.Foreground=B(Ink);entry.AcceptsReturn=true;
-            entry.BorderThickness=new Thickness(0);entry.TextWrapping=TextWrapping.Wrap;entry.Height=47;entry.Background=Brushes.Transparent;
+            entry.BorderThickness=new Thickness(0);entry.TextWrapping=TextWrapping.Wrap;entry.Height=48;entry.Background=Brushes.Transparent;
             entry.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
             var inputGrid=new Grid();input.Children.Add(inputGrid);inputGrid.Children.Add(entry);
             placeholder=Label("たまと話す…",14,"#737994");placeholder.IsHitTestVisible=false;placeholder.VerticalAlignment=VerticalAlignment.Top;Pad(placeholder,3,1,0,0);
@@ -345,17 +348,17 @@ namespace NagiDesk
             entry.PreviewKeyDown+=delegate(object s,KeyEventArgs e){
                 if(e.Key==Key.V&&Keyboard.Modifiers==ModifierKeys.Control&&CanAttach&&PastePicture()){e.Handled=true;return;}
                 if(e.Key==Key.Enter&&Keyboard.Modifiers==ModifierKeys.None){e.Handled=true;if(pending==null&&!listening&&!handsFree)Submit();}};
-            var actions=new DockPanel{LastChildFill=false};Pad(actions,0,5,0,0);input.Children.Add(actions);
-            send=Btn("送信",SendOrStop,Accent,"#FFFFFF",14);send.MinWidth=74;send.MinHeight=34;Place(actions,send,Dock.Right);
+            var actions=new DockPanel{LastChildFill=false};Pad(actions,0,4,0,0);input.Children.Add(actions);
+            send=Btn("送信",SendOrStop,Accent,"#FFFFFF",14);send.MinWidth=76;send.MinHeight=36;send.Padding=new Thickness(12,4,12,4);Place(actions,send,Dock.Right);
             attach=IconBtn(PlusIcon,"資料を添付する",ChooseAttachment);
             attach.ToolTip="コード・メモ・ログ・画像を添付する\nファイルのドロップと、画像の Ctrl ＋ V でも添付できます。";Place(actions,attach,Dock.Left);
-            mike=IconBtn(MikeIcon,"声で入力する",ToggleListen);Pad(mike,6,0,0,0);Place(actions,mike,Dock.Left);
-            typing=Btn("文字の会話に戻る",LeaveLive,Pale,Ink);Place(actions,typing,Dock.Left);
+            mike=IconBtn(MikeIcon,"声で入力する",ToggleListen);Pad(mike,8,0,0,0);Place(actions,mike,Dock.Left);
+            typing=Btn("文字の会話に戻る",LeaveLive,Pale,Ink);typing.Padding=new Thickness(12,4,12,4);Place(actions,typing,Dock.Left);
 
             var talk=new DockPanel{Background=B("#F3F1F7")};layout.Children.Add(talk);
-            Pad(status,18,5,18,8);status.MaxHeight=58;Place(talk,status,Dock.Bottom);
+            Pad(status,20,4,20,8);status.MaxHeight=60;Place(talk,status,Dock.Bottom);
             Place(talk,meter,Dock.Bottom);
-            scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;Pad(lines,16,15,14,0);
+            scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;Pad(lines,16,16,16,0);
             scroll.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;scroll.Content=lines;
             talk.Children.Add(scroll);
             PreviewKeyDown+=delegate(object o,KeyEventArgs e){
@@ -408,9 +411,18 @@ namespace NagiDesk
                 TabIndex=30,IsTabStop=false,Padding=new Thickness(0),FontSize=14,Background=Brushes.Transparent,
                 Foreground=B(user?"#FFFFFF":Ink),TextWrapping=TextWrapping.Wrap,AcceptsReturn=true,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
             var bubble=new Border{Child=content,CornerRadius=user?new CornerRadius(12,12,3,12):new CornerRadius(3,12,12,12),
-                Background=B(user?Accent:"#FFFEFA"),Padding=new Thickness(12,9,12,10),MaxWidth=330,Margin=new Thickness(1,0,2,10),
+                Background=B(user?Accent:"#FFFEFA"),Padding=new Thickness(12,8,12,8),MaxWidth=332,Margin=new Thickness(0,0,0,12),
                 HorizontalAlignment=user?HorizontalAlignment.Right:HorizontalAlignment.Left};
             lines.Children.Add(bubble);
+        }
+        // Rows of short suggestions, as wide as the conversation.
+        static UniformGrid Tips(int columns)
+        {
+            return new UniformGrid{Columns=columns,Margin=new Thickness(-4,0,-4,0)};
+        }
+        static void AddTip(UniformGrid tips,Button tip)
+        {
+            tip.Padding=new Thickness(4);tip.MinHeight=32;Pad(tip,4,0,4,8);tips.Children.Add(tip);
         }
         void RenderHistory()
         {
@@ -421,8 +433,8 @@ namespace NagiDesk
                 Message(greet,false);
                 if(DemoMode){
                     var prompt=Label(mode==0?"しぐさを試す":"こんな話から",12,Muted,true);
-                    Pad(prompt,3,8,0,6);lines.Children.Add(prompt);
-                    var tips=new UniformGrid{Columns=mode==0?3:2};
+                    Pad(prompt,0,4,0,8);lines.Children.Add(prompt);
+                    var tips=Tips(mode==0?3:2);
                     string[] examples=mode==0?(DragonLook?new[]{"嬉しい顔","考える顔","おやすみ","うなずいて","一回転","飛んで"}:
                         new[]{"嬉しい顔","考える顔","おやすみ","うなずいて","一回転","飛んで","手を振って","のびをして","ぴょんと跳ねて"}):
                         new[]{"坂で宝箱が転がる","ジャンプ","アイデア","バグが出た"};
@@ -435,7 +447,7 @@ namespace NagiDesk
                             }
                             entry.Text=value;Submit();
                         },"#E2E4F3",Ink,12);
-                        Pad(tip,2,2,3,4);tips.Children.Add(tip);
+                        AddTip(tips,tip);
                     }
                     lines.Children.Add(tips);
                 }

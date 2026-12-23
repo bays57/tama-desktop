@@ -22,14 +22,14 @@ namespace NagiDesk
         void BuildSharing(DockPanel line,DockPanel dock)
         {
             shareGame=Btn("画面を一緒に見る",ToggleSharing,"#DBEBE6","#204D48");
-            Place(line,shareGame,Dock.Right);
+            shareGame.Padding=new Thickness(12,4,12,4);shareGame.MinHeight=32;Place(line,shareGame,Dock.Right);
             var inner=new DockPanel();
-            shareRow=new Border{CornerRadius=new CornerRadius(10),Padding=new Thickness(11,5,6,5),Background=B("#E3F1EC"),Child=inner};
-            Pad(shareRow,16,0,16,11);Place(dock,shareRow,Dock.Top);
+            shareRow=new Border{CornerRadius=new CornerRadius(10),Padding=new Thickness(12,4,4,4),Background=B("#E3F1EC"),Child=inner};
+            Pad(shareRow,16,0,16,12);Place(dock,shareRow,Dock.Top);
             askGame=Btn("今の場面は？",Submit,"#FFFFFF",Ink,12);
-            askGame.ToolTip="いまの画面を送って、気づいたことを聞く";Place(inner,askGame,Dock.Right);
+            askGame.Padding=new Thickness(12,4,12,4);askGame.MinHeight=32;askGame.ToolTip="いまの画面を送って、気づいたことを聞く";Place(inner,askGame,Dock.Right);
             sharing.TextWrapping=TextWrapping.NoWrap;sharing.TextTrimming=TextTrimming.CharacterEllipsis;
-            Pad(sharing,0,6,8,6);inner.Children.Add(sharing);
+            Pad(sharing,0,8,8,8);inner.Children.Add(sharing);
         }
 
         void SharingControls(bool editable)

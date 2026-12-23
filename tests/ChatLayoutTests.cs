@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
+using System.Windows.Media;
 using Forms=System.Windows.Forms;
 
 namespace NagiDesk
@@ -43,7 +46,11 @@ namespace NagiDesk
                 pet.CheckMenus();
                 pet.CheckCall();
                 chat.CheckReadAloud(id);
-                Console.WriteLine("PASS: chat controls by state, API key row, call choices, settings and pet menus.");
+                foreach(double scale in new[]{1,1.25,1.5,1.75,2}){
+                    var sized=new Chat(delegate{},new Quiet(),id);
+                    try{sized.CheckEdges(scale);}finally{sized.Finish();}
+                }
+                Console.WriteLine("PASS: chat controls by state, API key row, call choices, settings and pet menus, whole controls at 100 to 200 %.");
                 return 0;
             }catch(Exception e){Console.Error.WriteLine(e);return 1;}
             finally{
@@ -141,6 +148,40 @@ namespace NagiDesk
             try{Check(next.aloud,"kept after a restart");}finally{next.Finish();}
             ReadAloud(false);
             Check(!aloud&&Notebook.LoadPrivate(AloudKey)=="","turned off");
+        }
+
+        // Layout is rounded to whole pixels, and a control that gets less room than it needs loses an edge.
+        internal void CheckEdges(double scale)
+        {
+            var root=(UIElement)Content;Content=null;
+            var sheet=new Grid{UseLayoutRounding=true};sheet.Children.Add(root);
+            TextElement.SetFontFamily(sheet,Face);TextElement.SetFontSize(sheet,13);
+            VisualTreeHelper.SetRootDpi(sheet,new DpiScale(scale,scale));
+            Action<string> look=state=>{
+                sheet.Measure(new Size(Width,Height));sheet.Arrange(new Rect(0,0,Width,Height));sheet.UpdateLayout();
+                CheckWhole(sheet," cut at "+scale*100+" %: "+state);
+            };
+            foreach(int connection in new[]{0,3})foreach(int topic in new[]{0,1}){
+                provider.SelectedIndex=connection;SetMode(topic);look("connection "+connection+", topic "+topic);
+            }
+            StageItem(new Attachment{Name="sample.cs",Data="x"},false);look("attachment");RemoveAttachment();
+            watch=new GameWatch("sample",false,0,()=>true,()=>true,()=>null,null);Controls();look("sharing");watch=null;
+            Controls();syncRow.Visibility=Visibility.Visible;look("following the official app");
+            handsFree=listening=true;Controls();look("call");handsFree=listening=false;
+            provider.SelectedIndex=5;look("voice-only connection");
+            initializing=true;provider.SelectedIndex=1;initializing=false;SetMode(0);look("key");
+        }
+        static void CheckWhole(DependencyObject part,string where)
+        {
+            var element=part as UIElement;
+            if(element!=null&&!Shown(element))return;
+            var control=part as Control;
+            var clip=control==null?null:LayoutInformation.GetLayoutClip(control);
+            if(clip!=null){
+                var room=clip.Bounds;room.Inflate(.01,.01);
+                Check(room.Contains(new Rect(control.RenderSize)),control.GetType().Name+where);
+            }
+            for(int i=0;i<VisualTreeHelper.GetChildrenCount(part);i++)CheckWhole(VisualTreeHelper.GetChild(part,i),where);
         }
     }
 
