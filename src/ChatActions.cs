@@ -103,7 +103,7 @@ namespace NagiDesk
                          new[]{"遊びを考える","操作感を磨く","テストの相談"};
             string[] prompts=mode==0?new[]{"ちょっと聞いてほしいことがあるんだ。","たま、さっきから何を考えてたの？","少し息抜きしよう。何か面白い話ある？"}:
                 new[]{"今あるものだけで、意外な遊び方を一つ考えたい。今のルールは、","操作したときに、もう少し気持ちよさが欲しい。気になるのは、","テスト中に気になった場面を一緒に見てほしい。"};
-            var tips=new System.Windows.Controls.Primitives.UniformGrid{Columns=3};Pad(tips,-2,4,0,0);
+            var tips=Tips(3);
             for(int i=0;i<3;i++){
                 string value=prompts[i];
                 var button=Btn(captions[i],delegate{
@@ -113,7 +113,7 @@ namespace NagiDesk
                     FocusEntry();
                 },"#E2E4F3",Ink,12);
                 button.ToolTip="入力欄に入れる　"+value;
-                Pad(button,2,2,3,4);tips.Children.Add(button);
+                AddTip(tips,button);
             }
             lines.Children.Add(tips);
         }

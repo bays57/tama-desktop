@@ -61,7 +61,7 @@ namespace NagiDesk
         {
             string root=Path.Combine(Room,"local"),bin=Path.Combine(root,"OpenAI","Codex","bin");
             Check(CodexChat.Locate(root,null).Count==0,"nothing installed");
-            var expected=new List<string>();
+            var expected=new List<string>{"packaged"};
             foreach(string version in new[]{"new","old"}){
                 var file=Path.Combine(bin,version,"codex.exe");
                 Directory.CreateDirectory(Path.GetDirectoryName(file));File.WriteAllText(file,"not a program");
@@ -71,15 +71,16 @@ namespace NagiDesk
             Directory.CreateDirectory(Path.Combine(bin,"empty"));
             string standalone=Path.Combine(root,"Programs","OpenAI","Codex","bin","codex.exe");
             Directory.CreateDirectory(Path.GetDirectoryName(standalone));File.WriteAllText(standalone,"not a program");
-            expected.Add(standalone);expected.Add("packaged");
-            Check(CodexChat.Locate(root,"packaged").SequenceEqual(expected),"newest copy first, package last");
+            expected.Add(standalone);
+            Check(CodexChat.Locate(root,"packaged").SequenceEqual(expected),"installed version first, then the newest copy");
 
             // A path that is gone, one that Windows refuses and one that is damaged.
             string self=System.Reflection.Assembly.GetExecutingAssembly().Location;
             CodexChat.Programs=()=>new List<string>{Path.Combine(bin,"gone","codex.exe"),bin,standalone,self};
             CodexChat.RequireChatGPT(Room);
             CodexChat.Programs=()=>new List<string>{bin,standalone};
-            Check(Problem(()=>CodexChat.RequireChatGPT(Room)).Contains("Codex アプリを一度開いて"),"what to do when none can start");
+            string refusal=Problem(()=>CodexChat.RequireChatGPT(Room));
+            Check(refusal.Contains("Codex アプリを一度開いて")&&refusal.Contains("Windows のエラー "),"what to do when none can start, and why");
             using(var app=new CodexStream())
                 Check(Problem(()=>Ask(app,"こんにちは")).Contains("Codex アプリを一度開いて")&&app.Closed,"same advice in a call");
             CodexChat.Programs=()=>new List<string>{self};
