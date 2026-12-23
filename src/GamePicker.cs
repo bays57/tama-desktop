@@ -18,8 +18,8 @@ namespace NagiDesk
             int source=provider.SelectedIndex;
             var picker=new GamePicker(this,false);
             if(picker.ShowDialog()!=true||closing||!IsVisible||WindowState==WindowState.Minimized||
-               source!=provider.SelectedIndex||LiveMode||DemoMode||attachment!=null||
-               !CanLink||Sync.Active||!Ready())return;
+               source!=provider.SelectedIndex||!CanShare||DemoMode||attachment!=null||
+               Sync.Active||!Ready())return;
             if(!picker.Target.IsValid){
                 SetStatus("選んだゲームの状態が変わりました。もう一度選び直してください。",true);return;
             }
@@ -143,8 +143,8 @@ namespace NagiDesk
             void UpdatePolicy()
             {
                 policy.Text="静止画 "+(Seconds==0?"1 枚":"1〜2 枚")+"と発言・メモ・直近 6 往復を送ります。"+
-                    (codex?"送信時は画像を一時ファイルにします。":"");
-                automatic.Text=Seconds==0?"相談したときだけ撮影します。自動提案はありません。":
+                    (codex?"文字で相談したときは、画像を一時ファイルにします。":"");
+                automatic.Text=Seconds==0?"文字で相談したときと、声で話しかけたときだけ撮影します。自動提案はありません。":
                     "ゲームが手前のとき、約 4 秒ごとにこの PC で画面を確認します。最初の場面と、その後大きく変わった場面を "+
                     Seconds+" 秒以上の間隔で最大 "+GameWatch.AutoLimit+" 回、自動送信します。";
             }

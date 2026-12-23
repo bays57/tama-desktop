@@ -56,6 +56,7 @@ namespace NagiDesk
                             if(cmd==null||cmd=="stop"){game.BeginInvoke(new Action(game.Close));return;}
                             game.Invoke(new Action(delegate{
                                 if(cmd=="rename")game.Text=title+" changed";
+                                if(cmd=="edit")game.Text="(*) "+title+"*";
                                 if(cmd=="restore")game.Text=title;
                                 if(cmd=="black"){game.DrawScene=false;game.Refresh();}
                                 if(cmd=="minimize")game.WindowState=FormWindowState.Minimized;
@@ -85,6 +86,7 @@ namespace NagiDesk
             using(var child=Process.Start(options)){
                 try{
                     Command(child,null);
+                    Command(child,""); // In a UTF-8 console .NET puts a byte order mark in front of the first line.
                     game=GameWindow.List().Single(w=>w.Title==title);
                     Check(game.IsValid&&game.ToString().Contains(title)&&game.AppName.Length>0,"selected window");
                     using(var frame=System.Threading.Tasks.Task.Run(()=>game.Capture()).GetAwaiter().GetResult()){
@@ -93,6 +95,8 @@ namespace NagiDesk
                         var right=frame.GetPixel(3*frame.Width/4,frame.Height/2);
                         Check(left.R>200&&left.G<30&&right.B>200&&right.G<30,"only selected scene");
                     }
+                    Command(child,"edit");
+                    Check(game.IsValid,"unsaved work in an editor");
                     Command(child,"rename");
                     Check(!game.IsValid,"title switch");Reject(game,"renamed");
                     Command(child,"restore");

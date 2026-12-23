@@ -136,12 +136,16 @@ namespace NagiDesk
 
         void ConnectAccount(string folder)
         {
-            var psi = CodexChat.StartInfo(Flags, folder);
-            var remove = new List<string>();
-            foreach (string name in psi.EnvironmentVariables.Keys)
-                if (!WindowsEnvironment.Contains(name)) remove.Add(name);
-            foreach (string name in remove) psi.EnvironmentVariables.Remove(name);
-            server = Process.Start(psi);
+            try
+            {
+                server = CodexChat.Launch(Flags, folder, delegate(ProcessStartInfo psi) {
+                    var remove = new List<string>();
+                    foreach (string name in psi.EnvironmentVariables.Keys)
+                        if (!WindowsEnvironment.Contains(name)) remove.Add(name);
+                    foreach (string name in remove) psi.EnvironmentVariables.Remove(name);
+                });
+            }
+            catch (InvalidOperationException ex) { throw new CallFailure(ex.Message); }
             server.BeginErrorReadLine();
             writer = new StreamWriter(server.StandardInput.BaseStream, new UTF8Encoding(false)) { AutoFlush = true };
             Request(1, "initialize", new {

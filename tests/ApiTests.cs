@@ -125,10 +125,11 @@ namespace NagiDesk
             Check((string)note["notes"] == Notes && text.Substring(i + end.Length).StartsWith("\nこんばんは"), "escaped notes");
         }
 
-        static string Stream(HttpClient client, string provider, Action<string> delta, CancellationToken token = default(CancellationToken))
+        static string Stream(HttpClient client, string provider, Action<string> delta, CancellationToken token = default(CancellationToken),
+            string file = null, string data = null)
         {
             return Brain.SendCoreAsync(client, provider, Key, "speaker", "ゲーム制作", null, "こんばんは",
-                null, null, token, Notes, delta).GetAwaiter().GetResult();
+                file, data, token, Notes, delta).GetAwaiter().GetResult();
         }
 
         static void Streams(HttpClient client, Fake f)
@@ -158,6 +159,8 @@ namespace NagiDesk
                 var turns=ReadTurns(f,anthropic);
                 CheckNotes((string)((Map)turns[0])["content"]);
                 Check(f.Accept=="text/event-stream" && (bool)((Map)Json.DeserializeObject(f.Payload))["stream"], "SSE request");
+                Check(Stream(client, provider, delegate{}, file: "gameplay.jpg", data: "ZmFrZQ==")=="やあ！" &&
+                    ((object[])((Map)ReadTurns(f,anthropic)[0])["content"]).Length==2 && f.Payload.Contains("ZmFrZQ=="), "streamed reply to a picture");
                 using(var stop = new CancellationTokenSource())
                 {
                     int called=0;

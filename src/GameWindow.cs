@@ -50,6 +50,11 @@ namespace NagiDesk
             int n=GetWindowText(h,text,text.Capacity);
             return n>0&&n<text.Capacity-1?text.ToString():null;
         }
+        // Editors mark unsaved work in the title of the same window, as in "Level*" and "(*) Level".
+        static string Unmarked(string title)
+        {
+            return title==null?null:title.Replace("(*)","").Replace("*","").Trim();
+        }
         static bool Visible(IntPtr h)
         {
             int cloaked;
@@ -82,7 +87,7 @@ namespace NagiDesk
         {
             get{
                 int id;
-                if(GetWindowThreadProcessId(handle,out id)!=tid||id!=pid||Caption(handle)!=Title)return false;
+                if(GetWindowThreadProcessId(handle,out id)!=tid||id!=pid||Unmarked(Caption(handle))!=Unmarked(Title))return false;
                 try{
                     using(var p=Process.GetProcessById(id))return p.StartTime.ToUniversalTime()==started;
                 }catch(ArgumentException){return false;}

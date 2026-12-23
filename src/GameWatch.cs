@@ -17,8 +17,9 @@ namespace NagiDesk
         readonly Func<GameShot,CancellationToken,Task<string>> answer;
         readonly Func<long> elapsed;
         Task<GameFrame> reading;
-        GameFrame recent,previous,lastSent;
-        long nextSample,nextSuggestion;
+        GameFrame recent,previous,lastSent,glance;
+        long nextSample,nextSuggestion,glanceAt=-GlanceLife;
+        const int GlanceLife=2000;
         bool ended;
         public int Sent { get; private set; }
 
@@ -40,7 +41,7 @@ namespace NagiDesk
         public bool SampleDue {get{return Automatic&&elapsed()>=nextSample&&reading==null;}}
         public bool SuggestionDue {get{return Automatic&&elapsed()>=nextSuggestion;}}
         public void Defer(){nextSuggestion=elapsed()+Seconds*1000L;}
-        public void Stop(){ended=true;recent=previous=lastSent=null;}
+        public void Stop(){ended=true;recent=previous=lastSent=glance=null;}
 
         // A question arriving mid-sample shares the window read, never another window.
         public async Task<GameFrame> Sample()
@@ -62,29 +63,50 @@ namespace NagiDesk
             }finally{if(reading==work)reading=null;}
         }
 
+        // Someone started to speak. Keep what they are looking at, so that a short question
+        // needs no second read and a longer one can show how the scene changed.
+        public async void Glance()
+        {
+            if(!Active||elapsed()-glanceAt<GlanceLife)return;
+            glanceAt=elapsed();glance=null;
+            try{
+                var frame=await Sample();
+                if(!ended)glance=frame;
+            }catch{} // The question itself reports a blank or lost window.
+        }
+        public Task<GameFrame> Latest()
+        {
+            var frame=glance;glance=null;
+            return frame!=null&&Active&&reading==null&&elapsed()-glanceAt<GlanceLife?Task.FromResult(frame):Sample();
+        }
+
+        // With delta, the question was spoken. It gets an answer even when there is no picture to send.
         public async Task<string> Ask(GameFrame frame,string message,string[] history,bool auto,
-            Func<bool> allowed,CancellationToken token)
+            Func<bool> allowed,CancellationToken token,Action<string> delta=null)
         {
             token.ThrowIfCancellationRequested();
             if(auto&&(!SuggestionDue||!frame.ChangedSince(lastSent)))return null;
             var before=previous;
-            double age=before==null?0:(frame.Utc-before.Utc).TotalSeconds;
+            double age=frame==null||before==null?0:(frame.Utc-before.Utc).TotalSeconds;
             if(age<.5||age>15||!frame.ChangedSince(before))before=null;
-            var picture=await Task.Run(()=>frame.Compose(before),token);
+            var picture=frame==null?null:await Task.Run(()=>frame.Compose(before),token);
             token.ThrowIfCancellationRequested();
-            if(!Active)throw new InvalidOperationException("ゲームの共有が終了しました。");
+            if(!Active){
+                if(delta==null)throw new InvalidOperationException("ゲームの共有が終了しました。");
+                picture=null;
+            }
             if(!allowed()||(auto&&(!Foreground()||!SuggestionDue)))throw new OperationCanceledException();
             var shot=new GameShot{
-                Picture=picture,History=history,Message=message,
-                Hint=GameShot.Instructions(Coach,auto,before==null?0:(int)Math.Round(age))
+                Picture=picture,History=history,Message=message,Delta=delta,
+                Hint=picture==null?GameShot.Unseen:GameShot.Instructions(Coach,auto,before==null?0:(int)Math.Round(age))
             };
             if(auto)Sent++;
-            lastSent=Automatic?frame:null;
+            if(picture!=null)lastSent=Automatic?frame:null;
             if(!Automatic)previous=recent=null;
             Defer();
             var result=await answer(shot,token);
             token.ThrowIfCancellationRequested();
-            if(!Active)throw new InvalidOperationException("ゲームの共有が終了しました。");
+            if(!Active&&delta==null)throw new InvalidOperationException("ゲームの共有が終了しました。");
             return result;
         }
     }
@@ -94,8 +116,11 @@ namespace NagiDesk
         public Attachment Picture;
         public string[] History;
         public string Message,Hint;
+        public Action<string> Delta;
         public const string Marker="［たまの自動提案］";
         public const string Skip="[PASS]";
+        public const string Unseen="\n共有中のゲーム画面は、暗転などで今回だけ届いていない。見えたふりはせず、画面の話なら今は見えないと一言伝えて。";
+        public const string Ended="\nゲーム画面の共有は通話の途中で止まり、今は見えない。見えたふりはせず、画面の話なら共有が止まっていると一言伝えて。";
         public static string Instructions(bool coach,bool auto,int gap)
         {
             return "\n選んだゲームの静止画だけが今回の添付。"+
