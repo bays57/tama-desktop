@@ -228,9 +228,10 @@ namespace NagiDesk
             VerifyWatch(game.Reads==1&&game.Calls==1&&game.Last.Picture!=null&&game.Last.Hint.Contains("1コマ"),"one read for a short question");
             audio.Done();
             game.Ms+=20000;LocalEvent("speech","");await UntilWatch(()=>game.Reads==2);
+            await watch.Sample();int reads=game.Reads; // The scene may change only after that read has ended.
             game.Ms+=3000;game.Color=Color.Red;LocalEvent("text","さっきの場面から、どう変わったと思う？");
             await UntilWatch(()=>playing);
-            VerifyWatch(game.Reads==3&&game.Last.Hint.Contains("上は約3秒前"),"longer question shows both moments");
+            VerifyWatch(game.Reads==reads+1&&game.Last.Hint.Contains("上は約3秒前"),"longer question shows both moments");
             audio.Done();
 
             ToggleSharing();

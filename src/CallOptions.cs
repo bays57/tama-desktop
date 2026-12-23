@@ -69,8 +69,8 @@ namespace NagiDesk
             }
             var hint=Label(DirectMode?"声の選択はこの PC に保存されます。有料 API への自動切り替えはありません。":LiveMode?"標準の声は Harema です。":"割り込んで話すときはイヤホンを使うと、たまが自分の声に反応するのを防げます。",12,Muted);
             Pad(hint,0,5,0,13);panel.Children.Add(hint);
-            var stop=Label("通話中はマイクが有効です。終了は「ストップ」か Esc。"+(LiveMode?"":"画面の共有中を除き、")+
-                "無言が90秒続いたときと、開始から30分で自動終了します。",12,Muted);
+            var stop=Label("通話中はマイクが有効です。終了は「ストップ」か Esc。無言が90秒続いたとき"+
+                (LiveMode?"":"（画面の共有中を除く）")+"と、開始から30分で自動終了します。",12,Muted);
             Pad(stop,0,0,0,13);panel.Children.Add(stop);
             var start=Btn("マイクをオンにして通話開始",delegate{result=1;win.Close();},Accent,Page,14);
             start.MinHeight=40;panel.Children.Add(start);
