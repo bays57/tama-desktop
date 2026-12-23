@@ -179,6 +179,8 @@ missing = np.zeros((N, N), np.float32)
 missing[box] = np.clip(((coat[box] - painted) / np.maximum(coat[box] - DARK, 40)).mean(2), 0, .5) * inside * (own[..., 0] > .02)
 missing = blur(missing, 2.5)
 share = ease((X - 372) / 48)        # between the front feet, each has its own half of the shadow
+# None where a step can take it past the body: along the edge of the belly, and on the outer side of the first foot.
+missing *= ease((edge - 5 - Y) / 18) * ease((X - 250) / 14)
 for i, ((points, pivot, reach), curve) in enumerate(zip(FEET, curves)):
     top, bottom = curve[:, 1].min(), curve[:, 1].max()
     hard = blur(fill(curve, 1), 1.6)
