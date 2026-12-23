@@ -21,7 +21,7 @@ namespace NagiDesk
 
         static string NoteId(int provider, int mode)
         {
-            if (provider < 0 || provider > 5 || mode < 0 || mode > 1)
+            if (provider < 0 || provider > 6 || mode < 0 || mode > 1)
                 throw new InvalidOperationException("会話の種類を確認してください。");
             return "memo-" + provider + "-" + mode;
         }
@@ -124,7 +124,8 @@ namespace NagiDesk
             try { original = Read(provider, mode); }
             catch (InvalidOperationException) { unreadable = true; }
 
-            string service = new[] { "オフラインデモ", "OpenAI", "Claude", "Codex", "GPT-Live", "Codex 直接通話" }[provider];
+            string service = new[] { "オフラインデモ", "OpenAI", "Claude Opus 5.5", "Codex", "GPT-Live", "Codex 直接通話",
+                "Claude Opus 5.6" }[provider];
             string topic = mode == 0 ? "日常" : "ゲーム制作";
             var dialog = new Window {
                 Owner = owner, Title = "たまのメモ", ShowInTaskbar = false,
@@ -154,7 +155,7 @@ namespace NagiDesk
             string notice = provider == 0
                 ? "デモのメモはこの PC だけで使います。外部には送信しません。"
                 : "次から、この AI で「" + topic + "」のメッセージを送るたび、メモも "
-                  + (provider == 2 ? "Anthropic" : provider == 3 ? "Codex 経由で OpenAI" : "OpenAI") + " に自動で送信します。";
+                  + (provider == 2 || provider == 6 ? "Anthropic" : provider == 3 ? "Codex 経由で OpenAI" : "OpenAI") + " に自動で送信します。";
             Add(body, Chat.Label(notice, 13, Ink), Dock.Top);
             var tools = new DockPanel { Margin = new Thickness(0, 11, 0, 8) };
             Add(body, tools, Dock.Top);

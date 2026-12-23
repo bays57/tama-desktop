@@ -27,7 +27,7 @@ namespace NagiDesk
             var dialog=new VoiceDialog(this,cached,original);
             dialog.Exercise(false);
             if(chosenStyle!=original||previewMouth>=0)throw new Exception("cancel changed selection");
-            provider.SelectedIndex=5;
+            ProviderId=5;
             dialog=new VoiceDialog(this,cached,original);
             dialog.Exercise(true);
             if(chosenStyle!=VoiceStyle.All[0]||previewMouth>=0)

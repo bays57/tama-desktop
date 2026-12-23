@@ -178,7 +178,7 @@ namespace NagiDesk
               <DockPanel>
                 <TextBlock DockPanel.Dock='Bottom' Margin='9,7,9,6' TextWrapping='Wrap' FontSize='12' Foreground='#5B627D'
                            Text='話した内容とメモ、直近6往復、添付を、選んだ AI に送ります。'/>
-                <ScrollViewer VerticalScrollBarVisibility='Auto' MaxHeight='330'><ItemsPresenter/></ScrollViewer>
+                <ScrollViewer VerticalScrollBarVisibility='Auto' HorizontalScrollBarVisibility='Disabled' MaxHeight='385'><ItemsPresenter/></ScrollViewer>
               </DockPanel>
             </Border>
           </Popup>
@@ -197,9 +197,12 @@ namespace NagiDesk
         // Binding needs public properties. The closed list shows only the name.
         sealed class Connection
         {
+            // Conversations, notes and keys are stored under this number, so it must never change.
+            // The order of the list is free.
+            internal readonly int Number;
             public string Name {get;private set;}
             public string Note {get;private set;}
-            internal Connection(string name,string note){Name=name;Note=note;}
+            internal Connection(int number,string name,string note){Number=number;Name=name;Note=note;}
             public override string ToString(){return Name;}
         }
 
@@ -217,7 +220,9 @@ namespace NagiDesk
             btn.Background=B(selected?"#FFFFFF":Pale);btn.Foreground=B(selected?Ink:Muted);
             AutomationProperties.SetItemStatus(btn,selected?"選択中":"");
         }
-        readonly List<string>[] threads=new List<string>[12];
+        // Seven connections with two topics each.
+        const int Slots=14;
+        readonly List<string>[] threads=new List<string>[Slots];
         readonly PasswordBox key=new PasswordBox();
         readonly StackPanel lines=new StackPanel();
         readonly ScrollViewer scroll=new ScrollViewer();
@@ -234,7 +239,7 @@ namespace NagiDesk
         double previewMouth=-1;
         public double Mouth {get{return previewMouth>=0?previewMouth:direct!=null?direct.Mouth:realtime==null?voice.Mouth:realtime.Mouth;}}
         readonly Button options,hands,keep;
-        readonly string[] drafts=new string[12];
+        readonly string[] drafts=new string[Slots];
         int draftIndex=-1;
         string logPath;
         bool handsFree,savedKey,typedKey,editKey;
@@ -245,15 +250,24 @@ namespace NagiDesk
         bool listening,playing,closing,initializing=true;
         CancellationTokenSource pending;
         public event Action RequestHide,RequestQuit;
-        bool DemoMode{get{return provider.SelectedIndex==0;}}
+        // Not SelectedValue: in the .NET 4.0 behavior that this build gets, it changes only after SelectionChanged.
+        int ProviderId
+        {
+            get{return ((Connection)provider.SelectedItem).Number;}
+            set{foreach(Connection item in provider.Items)if(item.Number==value){provider.SelectedItem=item;break;}}
+        }
+        bool DemoMode{get{return ProviderId==0;}}
         string Mode{get{return mode==0?"日常":"ゲーム制作";}}
-        int Slot{get{return provider.SelectedIndex*2+mode;}}
+        int Slot{get{return ProviderId*2+mode;}}
         List<string> History{get{return threads[Slot];}}
-        bool DirectMode{get{return provider.SelectedIndex==5;}}
-        bool LiveMode{get{return provider.SelectedIndex==4||DirectMode;}}
-        bool WithKey{get{return provider.SelectedIndex==1||provider.SelectedIndex==2||provider.SelectedIndex==4;}}
-        bool UseCodex{get{return provider.SelectedIndex==3;}}
-        string ProviderName {get{return DemoMode?"オフライン":UseCodex?"Codex":provider.SelectedIndex!=2?"OpenAI":"Anthropic";}}
+        bool DirectMode{get{return ProviderId==5;}}
+        bool LiveMode{get{return ProviderId==4||DirectMode;}}
+        bool UseClaude{get{return ProviderId==2||ProviderId==6;}}
+        bool WithKey{get{return ProviderId==1||ProviderId==4||UseClaude;}}
+        bool UseCodex{get{return ProviderId==3;}}
+        string ProviderName {get{return DemoMode?"オフライン":UseCodex?"Codex":UseClaude?"Anthropic":"OpenAI";}}
+        // The model behind a connection that uses an API key.
+        static string ModelFor(int connection){return connection==6?Brain.Opus56:connection==2?Brain.Opus55:Brain.Astra;}
         public Chat(Action<string> motion):this(motion,null){}
         internal Chat(Action<string> motion,IVoice audio,string lookKey=LookKey)
         {
@@ -292,17 +306,18 @@ namespace NagiDesk
             provider.Style=ConnectionStyle;provider.FontSize=12;provider.HorizontalAlignment=HorizontalAlignment.Left;
             AutomationProperties.SetName(provider,"会話に使う AI");
             provider.ItemsSource=new[]{
-                new Connection("オフラインデモ","ネットにつながず、定型の返事としぐさを試す"),
-                new Connection("GPT-6.3 Astra  ·  API","OpenAI  ·  使った分だけ料金がかかる"),
-                new Connection("Claude Opus 5.5  ·  API","Anthropic  ·  使った分だけ料金がかかる"),
-                new Connection("GPT-6.3 Astra  ·  Codex","OpenAI  ·  Codex の利用枠を使う"),
-                new Connection("GPT-Live 1.2  ·  API 通話","通話専用  ·  1分 0.05 米ドル"),
-                new Connection("Codex  ·  直接通話（試験版）","通話専用  ·  Codex の利用枠を使う")};
-            provider.SelectedIndex=CodexChat.Available?3:0;who.Children.Add(provider);
+                new Connection(0,"オフラインデモ","ネットにつながず、定型の返事としぐさを試す"),
+                new Connection(1,"GPT-6.3 Astra  ·  API","OpenAI  ·  使った分だけ料金がかかる"),
+                new Connection(6,"Claude Opus 5.6  ·  API","Anthropic  ·  使った分だけ料金がかかる"),
+                new Connection(2,"Claude Opus 5.5  ·  API","Anthropic  ·  使った分だけ料金がかかる"),
+                new Connection(3,"GPT-6.3 Astra  ·  Codex","OpenAI  ·  Codex の利用枠を使う"),
+                new Connection(4,"GPT-Live 1.2  ·  API 通話","通話専用  ·  1分 0.05 米ドル"),
+                new Connection(5,"Codex  ·  直接通話（試験版）","通話専用  ·  Codex の利用枠を使う")};
+            ProviderId=CodexChat.Available?3:0;who.Children.Add(provider);
             provider.PreviewMouseWheel+=KeepSelection;
             provider.SelectionChanged+=delegate{
                 if(initializing||provider.SelectedIndex<0)return;
-                string retained=(draftIndex/2==1&&provider.SelectedIndex==4||draftIndex/2==4&&provider.SelectedIndex==1)?key.Password:"";
+                string retained=KeyFor(draftIndex/2)==KeyId?key.Password:"";
                 key.Clear();logPath=null;savedKey=editKey=false;SetMode(mode);
                 if(WithKey){LoadKey();if(retained!=""&&retained!=key.Password)key.Password=retained;if(IsActive&&key.Password.Length==0)key.Focus();}
             };
@@ -380,7 +395,7 @@ namespace NagiDesk
             Pause();
             if(draftIndex>=0)drafts[draftIndex]=entry.Text;
             mode=next;draftIndex=Slot;
-            if(!LiveMode)written=provider.SelectedIndex;
+            if(!LiveMode)written=ProviderId;
             entry.IsUndoEnabled=false;entry.Text=drafts[draftIndex]??"";entry.CaretIndex=entry.Text.Length;entry.IsUndoEnabled=true;RemoveAttachment();
             Topic(chatMode,next==0);Topic(gameMode,next==1);ShowKey();
             string news=OpenTalk();
@@ -388,7 +403,7 @@ namespace NagiDesk
         }
         // The last connection for typing, to return to after a voice-only one.
         int written;
-        void LeaveLive(){if(LiveMode&&!handsFree)provider.SelectedIndex=written;}
+        void LeaveLive(){if(LiveMode&&!handsFree)ProviderId=written;}
         void Message(string text,bool user)
         {
             var content=new TextBox {Text=text,IsReadOnly=true,IsReadOnlyCaretVisible=false,BorderThickness=new Thickness(0),

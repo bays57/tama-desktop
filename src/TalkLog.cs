@@ -100,7 +100,7 @@ namespace NagiDesk
     {
         TalkLog talks;
         // Read once when first shown. A conversation that cannot be read is held until it is reset.
-        readonly bool[] opened=new bool[12],held=new bool[12];
+        readonly bool[] opened=new bool[Slots],held=new bool[Slots];
 
         // Called by the desktop pet only. Previews and tests must never show or replace real conversations.
         internal void Remember(string scope="talk",Func<int,string,string,CancellationToken,Task<string>> judge=null)
@@ -118,7 +118,7 @@ namespace NagiDesk
             int n=Slot;
             if(talks==null||DemoMode||opened[n])return null;
             opened[n]=true;
-            var saved=talks.Load(provider.SelectedIndex,mode);
+            var saved=talks.Load(ProviderId,mode);
             if(saved==null){held[n]=true;return null;}
             threads[n].AddRange(saved);
             return saved.Length==0?null:"前回の会話の続きです。消すときは「設定」の「この会話をリセット」から。";
@@ -127,7 +127,7 @@ namespace NagiDesk
         void SaveTalk()
         {
             if(talks==null||DemoMode||held[Slot]||History.Count%2!=0)return;
-            talks.Save(provider.SelectedIndex,mode,History);
+            talks.Save(ProviderId,mode,History);
         }
         void ResetTalk()
         {

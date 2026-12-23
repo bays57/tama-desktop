@@ -163,7 +163,7 @@ namespace NagiDesk
             string scope=id+"-talk";
             Func<bool,Chat> open=remember=>{
                 var chat=new Chat(delegate{},null,id);
-                chat.provider.SelectedIndex=0;
+                chat.ProviderId=0;
                 if(remember)chat.Remember(scope,(c,k,q,t)=>{throw new InvalidOperationException("Unexpected judge");});
                 return chat;
             };
@@ -171,7 +171,7 @@ namespace NagiDesk
 
             var host=open(false);
             try{
-                host.provider.SelectedIndex=1;host.Exchange("練習","返事");
+                host.ProviderId=1;host.Exchange("練習","返事");
                 MemoryTests.Check(host.talks==null&&stored(1,0)=="","previews and tests keep nothing");
             }finally{host.Finish();}
 
@@ -179,14 +179,14 @@ namespace NagiDesk
             try{
                 host.entry.Text="うなずいて";host.Submit();
                 await WaitMemory(()=>host.pending==null&&host.History.Count==2,"demo reply");
-                host.provider.SelectedIndex=1;
+                host.ProviderId=1;
                 MemoryTests.Check(host.History.Count==0&&!host.status.Text.Contains("前回"),"fresh conversation");
                 host.AppendLine(true,"今日は雨");
                 MemoryTests.Check(host.talks.Flush(5000)&&stored(1,0)=="","half an exchange is not saved");
                 host.AppendLine(false,"傘、持った？");host.AppendLine(false,"寒いね");
                 host.SetMode(1);host.Exchange("宝箱が転がる","追いかけたい");
                 // The app is closed in the middle of a call.
-                host.provider.SelectedIndex=4;
+                host.ProviderId=4;
                 ++host.session;host.inCall=host.handsFree=host.listening=true;
                 host.Exchange("聞こえる？","聞こえるよ");host.AppendLine(true,"またね");
             }finally{host.Finish();}
@@ -194,16 +194,21 @@ namespace NagiDesk
 
             host=open(true);
             try{
-                host.provider.SelectedIndex=1;
+                host.ProviderId=1;
                 MemoryTests.Check(String.Join("|",host.History)=="今日は雨|傘、持った？\n寒いね"&&host.status.Text.Contains("前回")&&
                     host.lines.Children.Count==2,"restored and shown");
                 host.SetMode(1);
                 MemoryTests.Check(host.History[0]=="宝箱が転がる","topics stay apart");
                 host.SetMode(0);
                 MemoryTests.Check(host.History.Count==2&&!host.status.Text.Contains("前回"),"restored once");
-                host.provider.SelectedIndex=2;
+                host.ProviderId=2;
                 MemoryTests.Check(host.History.Count==0,"connections stay apart");
-                host.provider.SelectedIndex=1;
+                host.Exchange("5.5 です","うん");
+                host.ProviderId=6;
+                MemoryTests.Check(host.History.Count==0&&Notebook.Read(6,0)!=null,"both Claude models too");
+                host.SetMode(1);host.Exchange("5.6 です","うん");
+                MemoryTests.Check(host.talks.Flush(5000)&&stored(2,0).Contains("5.5")&&stored(6,1).Contains("5.6")&&stored(6,0)=="","one file each");
+                host.SetMode(0);host.ProviderId=1;
                 using(File.Open(MemoryTests.FileOf(scope+"-1-0"),FileMode.Open,FileAccess.Read,FileShare.None)){
                     host.Exchange("書けない","どうしたの");
                     await WaitMemory(()=>host.Shows("自動保存できませんでした"),"failure shown");
@@ -217,7 +222,7 @@ namespace NagiDesk
             Notebook.SavePrivate(scope+"-1-0","{broken");
             host=open(true);
             try{
-                host.provider.SelectedIndex=1;
+                host.ProviderId=1;
                 MemoryTests.Check(host.History.Count==0&&host.Shows("読み込めません"),"unreadable conversation explained");
                 host.Exchange("新しい話","うん");
                 MemoryTests.Check(host.talks.Flush(5000)&&stored(1,0)=="{broken"&&host.Shows("読み込めません"),"unreadable data is not replaced");
@@ -239,7 +244,7 @@ namespace NagiDesk
                     asked.Add(question);answer=new TaskCompletionSource<string>();stop=token;
                     return answer.Task;
                 });
-                chat.provider.SelectedIndex=1;chat.key.Password="fixture-credential";
+                chat.ProviderId=1;chat.key.Password="fixture-credential";
                 store=chat.personalityKey;
                 return chat;
             };
@@ -299,10 +304,10 @@ namespace NagiDesk
                     await judge("ゆっくり話して","{\"add\":[\"ゆっくり話す\"],\"remove\":[]}");
                 MemoryTests.Check(host.profile.Orders=="質問で終わらない"&&host.Shows("保存できませんでした"),"failed save is reported");
 
-                host.provider.SelectedIndex=0;count=asked.Count;
+                host.ProviderId=0;count=asked.Count;
                 host.Exchange("もっと短く話して","うん");
                 MemoryTests.Check(asked.Count==count,"the demo asks nobody");
-                host.provider.SelectedIndex=1;host.key.Password="fixture-credential";
+                host.ProviderId=1;host.key.Password="fixture-credential";
                 MemoryTests.Check(host.ApplyLook(true)&&host.persona.Contains("青晶の竜")&&host.persona.Contains("・質問で終わらない"),"both looks");
                 host.Exchange("もっと短く話して","うん");
             }finally{host.Finish();}

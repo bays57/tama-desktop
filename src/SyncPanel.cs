@@ -32,7 +32,7 @@ namespace NagiDesk
             linkText.Text=Sync.Status;linkPeak.Value=Sync.Pose.Mouth;
         }
         internal void PreviewDirect(string file){
-            provider.SelectedIndex=5;CallOptions(file);
+            ProviderId=5;CallOptions(file);
         }
         internal void TickLink(){
             Sync.Tick();

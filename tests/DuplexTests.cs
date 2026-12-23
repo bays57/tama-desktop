@@ -76,7 +76,7 @@ namespace NagiDesk
         }
         internal async Task TestDuplex(DuplexTests.Speaker audio,Func<string> mood)
         {
-            provider.SelectedIndex=0;
+            ProviderId=0;
             StartFakeCall();
             DuplexCheck(entry.IsReadOnly&&!provider.IsEnabled&&mood()=="listen","live controls");
             LocalEvent("speech","");
