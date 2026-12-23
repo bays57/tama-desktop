@@ -77,6 +77,7 @@ Claude の契約枠では Claude Code が作業用コピーを調べます。Cod
 - 会話は、たまと れおで続いています。たまと話したあとで れおに替えて「どう思う？」と聞けば、そこまでの話に意見を言います。相手が替わったところには名前が出て、れおの吹き出しには赤みがつきます。
 - 返事を待っている間、通話中、画面の共有中は、たまと れおを入れ替えられません。
 - お散歩の設定とメモは共通です。人格と声はそれぞれに設定できます。
+- 「画面の下をお散歩」にすると、羽のない れおは、短い足を交互に出して歩きます。高い所にいるときは、先に下まで飛んで降ります。
 
 れおに替えて **設定** → **声の設定** → **試聴** で、明るく少し生意気な少年の声を聴けます。音声合成エンジンを導入済みなら、読み上げ・いつもの通話と Codex 直接通話で **れおの少年声** が初期選択になります。「返事の声」と「直接通話の声」は別々に切り替えられます。Windows 音声や Codex の声を選ぶと、それぞれの声を調整して使います。GPT-Live は話し方の指示のみで、見本とは声質が異なります。
 
@@ -150,7 +151,7 @@ Windows の対話型デスクトップ環境で、リポジトリのルートか
 テストは外部 AI への送信や実際の録音を行いません。画面取得のテストはテスト用ウィンドウを開きます。すでにたまを起動している場合は、先に終了するか `.\build.ps1 -Output Tama-preview.exe` で別名にビルドしてください。
 
 - [companion.txt](companion.txt) に基本設定、[Personality.cs](src/Personality.cs) に初期値と会話への反映処理、[PersonalityPanel.cs](src/PersonalityPanel.cs) に設定画面があります。
-- 姿の一覧は [Look.cs](src/Look.cs)、れおの基本設定は [reo.txt](reo.txt)、初期値とオフラインデモの返事は [ReoVoice.cs](src/ReoVoice.cs) にあります。太陽宇宙タイプのれおの描画は [SolarReo.cs](src/SolarReo.cs)、専用の声の切り替えは [ReoSpeech.cs](src/ReoSpeech.cs) が担当します。[build_reo.py](art/build_reo.py) は旧デザイン用です。
+- 姿の一覧は [Look.cs](src/Look.cs)、れおの基本設定は [reo.txt](reo.txt)、初期値とオフラインデモの返事は [ReoVoice.cs](src/ReoVoice.cs) にあります。太陽宇宙タイプのれおの描画は [SolarReo.cs](src/SolarReo.cs)、手足の動きは [ReoSculpt.cs](src/ReoSculpt.cs)、歩き方は [ReoWalk.cs](src/ReoWalk.cs)、専用の声の切り替えは [ReoSpeech.cs](src/ReoSpeech.cs) が担当します。動かす手足の絵 `SolarLimbs.png` は、[build_limbs.py](art/build_limbs.py) が `art` の原画（`Solar.png`・`SolarPaws.png`・`SolarFold.png`）から切り出します。[build_reo.py](art/build_reo.py) は旧デザイン用です。
 - [ClaudePlan.cs](src/ClaudePlan.cs) に Claude Code との接続、[AccessPanel.cs](src/AccessPanel.cs) に権限の設定、[ProjectStage.cs](src/ProjectStage.cs) に作業用コピーの作成・差分確認・反映処理があります。
 - [Duplex.cs](src/Duplex.cs) に通話の流れ、[GameSharing.cs](src/GameSharing.cs) に画面の共有、[CodexStream.cs](src/CodexStream.cs) に通話中の Codex との接続があります。
 - [TalkLog.cs](src/TalkLog.cs) に会話の自動保存、[StyleOrders.cs](src/StyleOrders.cs) に話し方の注文の判定があります。

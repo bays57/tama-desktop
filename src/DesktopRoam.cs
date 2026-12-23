@@ -14,7 +14,7 @@ namespace NagiDesk
             OpenChat();chat.OpenRoam();
         }
         void SetRoam(RoamMode mode,bool startNow,bool home){
-            planner.Reset(.4);
+            planner.Reset(.4);planner.Standing=false;
             if(home){
                 if(!IsVisible){Show();StartFrames();}
                 PlacePet(false);
@@ -50,11 +50,15 @@ namespace NagiDesk
             var origin=new Point(Left,Top);
             var size=new Size(Width,Height);
             bool blocked=!allowed||pet.IsMouseOver||RoamPlanner.Near(pointer,origin,size);
+            planner.OnFoot=chat.Body==Look.Reo;
             if(blocked){
                 planner.Pause();
+                if(dragging)planner.Standing=false;
             }else{
                 var dest=planner.Step(chat.WalkMode,WorkArea(PetScreen()),size,origin,now-last,false);
                 MoveAlongPath(origin,dest);
+                // The window moves by whole pixels. The feet have to go by what it really did.
+                if(planner.Paced!=0)planner.Paced=(Left-origin.X)/Width;
             }
             actor.Travel(planner,now-last);
         }

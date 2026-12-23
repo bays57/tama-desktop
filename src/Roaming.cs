@@ -13,14 +13,21 @@ namespace NagiDesk
         Rect region;
         RoamMode route;
         Point start,goal,last;
-        double elapsed,duration,bow,ripple,delay,direction;
-        bool flying;
+        double elapsed,duration,bow,ripple,delay,direction,cruise;
+        bool flying,afoot;
         internal double Speed,Side,Climb,Departure,Arrival;
         internal bool Flying{get{return flying;}}
+        // A pet without wings walks along the lower edge. It flies only to get there.
+        internal bool OnFoot;
+        internal bool Walking{get{return flying&&afoot;}}
+        // Its feet are on the ground, also between two walks.
+        internal bool Standing;
+        // How far the last step went to the right, in widths of the pet.
+        internal double Paced;
         internal RoamPlanner(int seed){random=new Random(seed);}
 
         internal void Reset(double wait){
-            elapsed=duration=Speed=Side=Climb=Departure=Arrival=0;
+            elapsed=duration=Speed=Side=Climb=Departure=Arrival=Paced=0;
             delay=wait;flying=false;
         }
         internal void Pause(){Reset(Math.Max(delay,.85));}
@@ -36,7 +43,7 @@ namespace NagiDesk
             double padX=Math.Min(8,dx*.08),padY=Math.Min(5,dy*.08);
             return new Rect(work.X+padX,work.Y+padY,dx-2*padX,dy-2*padY);
         }
-        void Plan(RoamMode mode,Rect bounds,Point origin){
+        void Plan(RoamMode mode,Rect bounds,Point origin,Size size){
             region=bounds;route=mode;start=last=origin;
             double w=bounds.Width,h=bounds.Height;
             bool edge=mode==RoamMode.Edge;
@@ -44,7 +51,11 @@ namespace NagiDesk
                 direction=origin.X<bounds.Left+.5*w?1:-1;
             if(origin.X<bounds.Left+.13*w)direction=1;
             if(origin.X>bounds.Right-.13*w)direction=-1;
-            double stride=Math.Min(w,edge?300+random.NextDouble()*435:340+random.NextDouble()*650);
+            double drop=bounds.Bottom-origin.Y;
+            afoot=OnFoot&&edge&&drop<.4*size.Height;
+            double stride=Math.Min(w,afoot?size.Width*(.9+random.NextDouble()*1.7):
+                edge?300+random.NextDouble()*435:340+random.NextDouble()*650);
+            if(OnFoot&&edge&&!afoot)stride=Math.Min(stride,.4*size.Width+.6*drop);
             double tx=Limit(origin.X+direction*stride,bounds.Left,bounds.Right);
             double ty=bounds.Bottom;
             if(!edge){
@@ -58,6 +69,11 @@ namespace NagiDesk
             goal=new Point(tx,ty);
             double distance=(goal-start).Length;
             if(distance<3){delay=2;return;}
+            if(afoot){
+                Standing=true;cruise=.2*size.Width;
+                duration=Math.Abs(tx-origin.X)/cruise+Ramp;elapsed=-.36;flying=true;
+                return;
+            }
             double rise=edge?Math.Min(34,distance*.075):Math.Min(154,distance*(.13+random.NextDouble()*.18));
             bow=-Math.Min(rise,Math.Max(0,Math.Min(origin.Y,ty)-bounds.Top));
             if(!edge&&-bow<.5*rise)bow=Math.Min(rise,Math.Max(0,bounds.Bottom-Math.Max(origin.Y,ty)));
@@ -67,16 +83,19 @@ namespace NagiDesk
             elapsed=-.36;flying=true;
         }
         internal Point Step(RoamMode mode,Rect work,Size size,Point at,double dt,bool blocked){
-            if(mode==RoamMode.Stay){Reset(0);return at;}
+            if(mode==RoamMode.Stay){Reset(0);Standing=false;return at;}
             if(blocked){Pause();return at;}
             if(dt<=0||Double.IsNaN(dt)||dt>.30)return at;
             dt=Math.Min(.06,dt);
             Rect bounds=Bounds(work,size);
             if(flying&&(route!=mode||region!=bounds||(at-last).Length>2.3))Reset(.5);
+            Paced=0;
+            Standing=OnFoot&&mode==RoamMode.Edge&&(flying?afoot:Math.Abs(bounds.Bottom-at.Y)<1.5);
             if(delay>0){delay-=dt;return at;}
-            if(!flying)Plan(mode,bounds,at);
+            if(!flying)Plan(mode,bounds,at,size);
             if(!flying)return at;
             elapsed=Math.Min(duration,elapsed+dt);
+            if(afoot)return Walk(size.Width);
             if(elapsed<0){
                 Departure=Ease((elapsed+.36)/.58);
                 return at;
@@ -98,6 +117,24 @@ namespace NagiDesk
             Arrival=Math.Sin(Math.PI*Math.Min(1,(duration-elapsed)/.67));
             last=p;
             if(elapsed>=duration)Reset(1.8+random.NextDouble()*(mode==RoamMode.Edge?4.2:5.6));
+            return p;
+        }
+        // An even pace between a soft start and a soft stop, straight along the edge.
+        const double Ramp=.5;
+        Point Walk(double width){
+            double e=elapsed,left=duration-e,far=Math.Abs(goal.X-start.X),way=Math.Sign(goal.X-start.X);
+            var p=new Point(start.X,goal.Y);
+            if(e<0)p.Y=start.Y+(goal.Y-start.Y)*Ease(1+e/.36);
+            else{
+                double gone=e<Ramp?cruise*e*e/(2*Ramp):left<Ramp?far-cruise*left*left/(2*Ramp):cruise*(e-Ramp/2);
+                p.X+=way*gone;
+                double v=cruise*Math.Min(1,Math.Min(e,left)/Ramp);
+                Speed=Limit(v/195,0,1);Side=way*.8*v/cruise;
+            }
+            double paced=(p.X-last.X)/width;
+            last=p;
+            if(left<=0)Reset(1.8+random.NextDouble()*4.2);
+            Paced=paced;
             return p;
         }
     }

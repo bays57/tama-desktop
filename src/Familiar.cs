@@ -78,7 +78,7 @@ namespace NagiDesk
         struct Bone
         {
             public double x,y,z,head,wing,tail,breath,cheek,lip,brow,lid,paws;
-            public double nearFoot,farFoot,rearFoot,earA,earB,eyes,feather,tailEnd,tailBend;
+            public double nearFoot,farFoot,rearFoot,lobe,belly,earA,earB,eyes,feather,tailEnd,tailBend;
         }
         Bone Bind(double x,double y,double z)
         {
@@ -124,7 +124,7 @@ namespace NagiDesk
         public Familiar(Look look)
         {
             dragon=look==Look.Dragon;red=look==Look.Reo;
-            var camera=new OrthographicCamera(new Point3D(0,0,3000),new Vector3D(0,0,-1),new Vector3D(0,1,0),1390);
+            var camera=new OrthographicCamera(new Point3D(0,0,3000),new Vector3D(0,0,-1),new Vector3D(0,1,0),ViewWidth);
             var viewport=new Viewport3D{Camera=camera,ClipToBounds=false,
                 RenderTransformOrigin=new Point(.5,.5),RenderTransform=viewSide};
             var shadow=new Ellipse{Fill=new RadialGradientBrush(Color.FromArgb(70,20,27,46),Color.FromArgb(0,20,27,46)),
@@ -189,18 +189,18 @@ namespace NagiDesk
             var art=new DrawingGroup();
             using(var context=art.Open()){
                 context.DrawRectangle(new SolidColorBrush(dragon?Color.FromRgb(62,54,56):Color.FromRgb(244,228,228)),null,box);
-                context.DrawImage(Artwork(name=="Wink"?"Joy":name,red?Look.Reo:dragon?Look.Dragon:Look.Cloud),box);
+                context.DrawImage(Artwork(name=="Wink"?"Joy":name=="Bare"?"":name,red?Look.Reo:dragon?Look.Dragon:Look.Cloud),box);
                 if(red)solar.Paint(context,name);
                 if(!dragon)context.DrawRectangle(new SolidColorBrush(Color.FromArgb(18,0,0,0)),null,box);
             }
             var brush=new DrawingBrush(art) {ViewportUnits=BrushMappingMode.Absolute,Viewport=box,Stretch=Stretch.Fill};
-            RenderOptions.SetBitmapScalingMode(brush,BitmapScalingMode.HighQuality);if(!red)brush.Freeze();
+            RenderOptions.SetBitmapScalingMode(brush,BitmapScalingMode.HighQuality);brush.Freeze();
             if(dragon)return Opaque(brush);
             // WPF adds the lighting pass to the painted colour.
             var coat=new MaterialGroup();
             coat.Children.Add(new DiffuseMaterial(new SolidColorBrush(Color.FromRgb(22,20,23))));
             coat.Children.Add(new EmissiveMaterial(brush));
-            if(!red)coat.Freeze();return coat;
+            coat.Freeze();return coat;
         }
         static Material Opaque(Brush color)
         {
