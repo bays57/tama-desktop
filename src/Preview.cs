@@ -18,30 +18,6 @@ namespace NagiDesk
             var png = new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(img));
             using(var file=File.Create(path)) png.Save(file);
         }
-        public static void Icon(bool dragon=false)
-        {
-            var actor=new Familiar(dragon);
-            actor.Animate(1,0,0,"idle",0);
-            actor.RenderTransform = new MatrixTransform(1.14,0,0,1.14,-2,-5);
-            actor.Measure(new Size(96,96));actor.Arrange(new Rect(0,0,96,96));actor.UpdateLayout();
-            int[] sizes={16,24,32,48,64,128,256};
-            using(var ms=new MemoryStream())
-            using(var bw=new BinaryWriter(ms)) {
-                bw.Write((short)0);bw.Write((short)1);bw.Write((short)sizes.Length);
-                int pos=6+16*sizes.Length;
-                foreach(int s in sizes) {
-                    var img = new RenderTargetBitmap(s,s,s,s,PixelFormats.Pbgra32);
-                    img.Render(actor);
-                    var png = new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(img));
-                    using(var pic=new MemoryStream()) {
-                        png.Save(pic);
-                        bw.Write((byte)s);bw.Write((byte)s);bw.Write((short)0);bw.Write((short)1);bw.Write((short)32);bw.Write((int)pic.Length);bw.Write(pos);
-                        long at=ms.Position;ms.Position=pos;bw.Write(pic.ToArray());pos+=(int)pic.Length;ms.Position=at;
-                    }
-                }
-                File.WriteAllBytes(dragon?"src/Dragon.ico":"src/Tama.ico",ms.ToArray());
-            }
-        }
         // Render a short silent loop using the live rig, for a preview outside Windows.
         public static void Frames(string folder)
         {

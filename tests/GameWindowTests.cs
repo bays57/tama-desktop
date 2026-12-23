@@ -86,6 +86,7 @@ namespace NagiDesk
             using(var child=Process.Start(options)){
                 try{
                     Command(child,null);
+                    Command(child,""); // In a UTF-8 console .NET puts a byte order mark in front of the first line.
                     game=GameWindow.List().Single(w=>w.Title==title);
                     Check(game.IsValid&&game.ToString().Contains(title)&&game.AppName.Length>0,"selected window");
                     using(var frame=System.Threading.Tasks.Task.Run(()=>game.Capture()).GetAwaiter().GetResult()){

@@ -24,9 +24,10 @@ namespace NagiDesk
                 host.TestAppearance(false);host.Finish();
                 host=new Chat(delegate{},null,id);
                 Check(!host.DragonLook,"restored original");
+                using(var tray=AppIcon.Tray())Check(tray.Width>=16&&tray.Width==tray.Height,"tray icon");
                 var pet=new Familiar(true);
                 pet.CheckDragonRig();
-                Console.WriteLine("PASS: switch, cancel, restore, persona, draft/history/voice isolation, mirror and dragon rig.");
+                Console.WriteLine("PASS: switch, cancel, restore, persona, draft/history/voice isolation, app icon, mirror and dragon rig.");
                 return 0;
             }catch(Exception e){Console.Error.WriteLine(e);return 1;}
             finally{Notebook.SavePrivate(id,"");if(host!=null)host.Finish();app.Shutdown();}
@@ -39,7 +40,6 @@ namespace NagiDesk
             ProviderId=3;
             var voiceBefore=chosenStyle;
             string previous=persona,lookBefore=LookName;
-            var priorImage=portrait.Source;
             entry.Text="今の案をメモする";
             History.Add("質問");History.Add("答え");
             int callbacks=0;
@@ -49,7 +49,8 @@ namespace NagiDesk
             check(callbacks==0&&DragonLook!=dragon&&LookName==lookBefore&&persona==previous,"cancel");
             var apply=new LookDialog(this,true);
             apply.Choose(dragon,true);
-            check(DragonLook==dragon&&callbacks==1&&LookName!=lookBefore&&portrait.Source!=priorImage,"apply");
+            check(DragonLook==dragon&&callbacks==1&&LookName!=lookBefore,"apply");
+            check(appIcon.Source==AppIcon.Picture,"the app icon is not a look");
             check(persona.Contains("青晶の竜")==dragon&&persona.Contains("星雲の子")!=dragon,"new appearance");
             check(persona.Contains("「僕」")&&persona.Contains("ゲーム")&&persona.Contains("真顔で冗談"),"same character");
             check(History.Count==2&&History[0]=="質問"&&entry.Text=="今の案をメモする"&&voiceBefore==chosenStyle,"keep current conversation");

@@ -23,7 +23,7 @@ namespace NagiDesk
         double smoothUntil;
         readonly Stopwatch clock=Stopwatch.StartNew();
         readonly Forms.NotifyIcon tray;
-        readonly System.Drawing.Icon icon,dragonIcon;
+        readonly System.Drawing.Icon icon;
         readonly string layoutPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NagiDesk","layout-v1.txt");
         readonly Size chatSize;
         double since, until, last, x,y, initialLeft,initialTop, seenTime, saveAt;
@@ -69,10 +69,8 @@ namespace NagiDesk
             SourceInitialized+=delegate{PlacePet(false);AttachWheel();};
             chat.RequestHide+=delegate{CloseChat();};
             chat.RequestQuit+=delegate{Quit();};
-            icon=System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location);
-            using(var data=System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("Dragon.ico"))
-                if(data!=null)dragonIcon=new System.Drawing.Icon(data);
-            tray=new Forms.NotifyIcon{Icon=chat.DragonLook?dragonIcon??icon:icon,Text="たま 1.10.7  •  左クリックで呼び戻す",Visible=true};
+            icon=AppIcon.Tray();
+            tray=new Forms.NotifyIcon{Icon=icon,Text="たま 1.10.7  •  左クリックで呼び戻す",Visible=true};
             tray.MouseClick+=delegate(object sender,Forms.MouseEventArgs ev) {
                 if(ev.Button==Forms.MouseButtons.Left)Recall();
             };
@@ -111,7 +109,6 @@ namespace NagiDesk
                 SystemParameters.StaticPropertyChanged-=WorkAreaChanged;
                 FlushLayout();chat.Finish();
                 tray.Visible=false;tray.ContextMenuStrip.Dispose();tray.Dispose();icon.Dispose();
-                if(dragonIcon!=null)dragonIcon.Dispose();
                 Application.Current.Shutdown();
             };
         }
@@ -123,7 +120,6 @@ namespace NagiDesk
             var next=new Familiar(dragon){IsHitTestVisible=false};
             if(mirrored)next.Mirror();
             pet.Children.Remove(actor);actor=next;pet.Children.Add(next);
-            tray.Icon=dragon?dragonIcon??icon:icon;
             if(mood=="idle")Motion("nod");
         }
         internal void ShowVoiceSettings(){OpenChat();chat.OpenVoiceSettings();}
