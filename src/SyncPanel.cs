@@ -10,16 +10,16 @@ namespace NagiDesk
     {
         internal readonly CodexSync Sync=new CodexSync();
         readonly TextBlock linkText=Label("",12,Ink,true);
-        readonly ProgressBar linkPeak=new ProgressBar{Minimum=0,Maximum=1,Height=4,Margin=new Thickness(0,3,6,0),
+        readonly ProgressBar linkPeak=new ProgressBar{Minimum=0,Maximum=1,Height=4,Margin=new Thickness(0,4,0,0),
             Foreground=B("#267769"),Background=B("#D4E7E2"),BorderThickness=new Thickness(0)};
         Border syncRow;
         bool CanLink{get{return watch==null&&!closing&&pending==null&&!handsFree&&!listening&&!playing;}}
         // Shown only while the pet follows the official app.
         void BuildSyncRow(DockPanel dock){
             var inner=new DockPanel();
-            syncRow=new Border{CornerRadius=new CornerRadius(10),Padding=new Thickness(11,5,6,5),Background=B("#E3F1EC"),Child=inner};
-            Pad(syncRow,16,0,16,11);Place(dock,syncRow,Dock.Top);
-            Place(inner,Btn("連携を解除",StopLink,"#FFFFFF",Ink,12),Dock.Right);
+            syncRow=new Border{CornerRadius=new CornerRadius(10),Padding=new Thickness(12,4,4,4),Background=B("#E3F1EC"),Child=inner};
+            Pad(syncRow,16,0,16,12);Place(dock,syncRow,Dock.Top);
+            var unlink=Btn("連携を解除",StopLink,"#FFFFFF",Ink,12);unlink.Padding=new Thickness(12,4,12,4);unlink.MinHeight=32;Place(inner,unlink,Dock.Right);
             var display=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
             linkText.TextWrapping=TextWrapping.NoWrap;linkText.TextTrimming=TextTrimming.CharacterEllipsis;
             linkText.ToolTip="Codex の再生音量のみ。解除しても通話は続きます。";
