@@ -29,10 +29,11 @@ namespace NagiDesk
             var host=new Chat(delegate{},null,id);
             try{
                 host.provider.SelectedIndex=0;
-                CheckPersonality(host.personalityButton.IsEnabled,"open from chat");
+                Func<MenuItem> open=()=>(MenuItem)host.Options().Items[0];
+                CheckPersonality((string)open().Header=="人格設定…"&&open().IsEnabled,"open from the settings menu");
                 host.pending=new System.Threading.CancellationTokenSource();
                 host.Controls();
-                CheckPersonality(!host.personalityButton.IsEnabled,"busy");
+                CheckPersonality(!open().IsEnabled,"busy");
                 host.pending.Dispose();host.pending=null;host.Controls();
                 string original=host.persona;
                 host.entry.Text="そのまま残す";
@@ -46,7 +47,7 @@ namespace NagiDesk
                             dialog.Exercise(pass);
                         }catch(Exception e){failure=e;if(dialog!=null)dialog.Close();}
                     }));
-                    host.personalityButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    open().RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
                     if(failure!=null)throw failure;
                     CheckPersonality(host.personalityDialog==null&&host.entry.Text=="そのまま残す","closed and kept draft");
                     if(i==0)CheckPersonality(host.persona==original&&Notebook.LoadPrivate(host.personalityKey)=="","cancel without writing");

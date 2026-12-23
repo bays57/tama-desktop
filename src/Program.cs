@@ -64,7 +64,7 @@ namespace NagiDesk {
                     if(Array.IndexOf(args,"--personality")>=0)desktop.Loaded+=delegate{desktop.Dispatcher.BeginInvoke(new Action(desktop.ShowPersonality));};
                     else if(Array.IndexOf(args,"--roam")>=0)desktop.Loaded+=delegate{desktop.Dispatcher.BeginInvoke(new Action(desktop.ShowRoam));};
                     else if(Array.IndexOf(args,"--looks")>=0)desktop.Loaded+=delegate{desktop.Dispatcher.BeginInvoke(new Action(desktop.ShowLooks));};
-                    else if(Array.IndexOf(args,"--voices")>=0)desktop.Loaded+=delegate{desktop.Dispatcher.BeginInvoke(new Action(desktop.ShowVoices));};
+                    else if(Array.IndexOf(args,"--voices")>=0)desktop.Loaded+=delegate{desktop.Dispatcher.BeginInvoke(new Action(desktop.ShowVoiceSettings));};
                     else if(Array.IndexOf(args,"--chat")>=0)desktop.Loaded+=delegate{desktop.OpenChat();};
                     if(args.Length==1 && args[0]=="--sync")desktop.Loaded+=delegate{desktop.OpenLinked();};
                     var handler=ThreadPool.RegisterWaitForSingleObject(signal,delegate(object o,bool expired){

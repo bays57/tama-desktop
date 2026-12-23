@@ -121,7 +121,7 @@ namespace NagiDesk
             var saved=talks.Load(provider.SelectedIndex,mode);
             if(saved==null){held[n]=true;return null;}
             threads[n].AddRange(saved);
-            return saved.Length==0?null:"前回の会話の続きです。消すときは「•••」の「この会話をリセット」から。";
+            return saved.Length==0?null:"前回の会話の続きです。消すときは「設定」の「この会話をリセット」から。";
         }
         // Whole exchanges only, so a restored conversation always continues with the user's turn.
         void SaveTalk()

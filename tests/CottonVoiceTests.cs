@@ -76,7 +76,7 @@ namespace NagiDesk
             provider.SelectedIndex=0;
             check(DemoMode&&!IsVisible&&localMic==null,"isolated demo");
             var chunk=new byte[960];
-            sound.IsChecked=true;entry.Text="こんにちは";Submit();
+            aloud=true;entry.Text="こんにちは";Submit();
             await CottonVoiceTests.Wait(()=>worker.Requests==1);
             check(worker.Prepares==1&&playing&&worker.Text==History[1]&&mood()=="think","prefill during text reply");
             worker.Chunk(chunk);worker.Done();

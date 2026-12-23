@@ -23,14 +23,14 @@ namespace NagiDesk
     {
         internal void ExerciseVoicePanel(bool cached){
             var original=chosenStyle;
-            if(!voiceSettings.IsEnabled)throw new Exception("settings unavailable");
+            if(!CanLink)throw new Exception("settings unavailable");
             var dialog=new VoiceDialog(this,cached,original);
             dialog.Exercise(false);
             if(chosenStyle!=original||previewMouth>=0)throw new Exception("cancel changed selection");
             provider.SelectedIndex=5;
             dialog=new VoiceDialog(this,cached,original);
             dialog.Exercise(true);
-            if(chosenStyle!=VoiceStyle.All[0]||linkText.Text!=(DirectCotton.Enabled?"K わたあめ":chosenStyle.Name)||previewMouth>=0)
+            if(chosenStyle!=VoiceStyle.All[0]||previewMouth>=0)
                 throw new Exception("local selection or refresh");
         }
         sealed partial class VoiceDialog
