@@ -268,7 +268,11 @@ namespace NagiDesk {
             }catch{}
             try{await Call("thread/unsubscribe",new {threadId=id});}catch{}
         }
-        void Cleanup(){try{Directory.Delete(folder,true);}catch{}}
+        // A process that was just ended can hold on to its folder for a moment.
+        void Cleanup(){
+            for(int tries=0;tries<10&&Directory.Exists(folder);tries++)
+                try{Directory.Delete(folder,true);}catch{Thread.Sleep(200);}
+        }
         public void Dispose(){
             Process old;
             var waiting=new List<TaskCompletionSource<Map>>();

@@ -85,11 +85,8 @@ namespace NagiDesk
             CodexChat.Programs=()=>new List<string>{self};
         }
 
-        static string[] Folders(){return Directory.GetDirectories(Path.GetTempPath(),"NagiTalk-*");}
-
         static void Streaming()
         {
-            var before=Folders();
             using(var app=new CodexStream()){
                 var parts=new List<string>();
                 Check(Ask(app,"こんにちは",parts)=="やあ。元気？"&&parts.SequenceEqual(new[]{"やあ。","元気？"}),"deltas without commentary");
@@ -132,7 +129,8 @@ namespace NagiDesk
                 Check(Alive(id),"process");
             }
             Until(()=>!Alive(id),"hanging up ends the process");
-            Until(()=>!Folders().Except(before).Any(),"private folders are removed");
+            var folders=Directory.GetFiles(Room,"folder-*").Select(File.ReadAllText).ToArray();
+            Until(()=>folders.Length>1&&!folders.Any(Directory.Exists),"private folders are removed");
 
             Flag("key");
             using(var app=new CodexStream())Check(Problem(()=>Ask(app,"こんにちは")).Contains("ChatGPT でログイン"),"never bill an API key");
@@ -220,6 +218,7 @@ namespace NagiDesk
             {
                 if(args[0]=="login"){Console.Error.WriteLine("Logged in using "+(Flagged("key")?"an API key":"ChatGPT"));return 0;}
                 if(args[0]!="app-server")return 2;
+                File.WriteAllText(Path.Combine(Room,"folder-"+Guid.NewGuid().ToString("N")),Environment.CurrentDirectory);
                 string line;
                 using(var input=new StreamReader(Console.OpenStandardInput(),new UTF8Encoding(false)))
                 while((line=input.ReadLine())!=null)Accept(json.Deserialize<Map>(line));
