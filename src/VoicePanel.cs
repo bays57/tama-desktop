@@ -73,7 +73,7 @@ namespace NagiDesk
                 this.galleryOnly=galleryOnly;
                 host=owner;
                 if(!example&&!galleryOnly)Owner=owner;
-                Title="たまの声の設定";ShowInTaskbar=galleryOnly;FontFamily=Face;
+                Title="声の設定";ShowInTaskbar=galleryOnly;FontFamily=Face;
                 WindowStartupLocation=galleryOnly?WindowStartupLocation.CenterScreen:WindowStartupLocation.CenterOwner;
                 Width=Math.Min(652,SystemParameters.WorkArea.Width);
                 MaxHeight=SystemParameters.WorkArea.Height;
@@ -86,11 +86,11 @@ namespace NagiDesk
                     CornerRadius=new CornerRadius(16),Child=layout};
                 var top=new DockPanel();
                 close=Btn("×",Close,Ink,Page,18);close.IsCancel=true;close.ToolTip="閉じる（Esc）";Place(top,close,Dock.Right);
-                var icon=new Image{Source=Familiar.Portrait(owner.DragonLook,true),Width=54,Height=54,Stretch=Stretch.Uniform};
+                var icon=new Image{Source=Familiar.Portrait(owner.Body,true),Width=54,Height=54,Stretch=Stretch.Uniform};
                 RenderOptions.SetBitmapScalingMode(icon,BitmapScalingMode.HighQuality);
                 Pad(icon,0,0,12,0);Place(top,icon,Dock.Left);
                 var title=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-                title.Children.Add(Label("たまの声",19,Page,true));
+                title.Children.Add(Label(owner.Body==Look.Reo?"れおの声（たまと共通）":"たまの声",19,Page,true));
                 Pad(saved,0,3,0,0);title.Children.Add(saved);top.Children.Add(title);
                 var header=new Border{Child=top,Background=B(Ink),Padding=new Thickness(15,7,12,7),CornerRadius=new CornerRadius(15,15,0,0)};
                 header.MouseLeftButtonDown+=delegate{if(Mouse.LeftButton==MouseButtonState.Pressed)DragMove();};
@@ -289,7 +289,7 @@ namespace NagiDesk
                 var item=choice;
                 bool changeBase=shared&&account.Selected!=item.Base;
                 if(changeBase&&MessageBox.Show(this,
-                    "ChatGPT と Codex の共通音声を「"+Current+"」から「"+VoiceStyle.Display(item.Base)+"」に変更します。ほかの端末の次の通話にも反映されます。\n\nたまの声を「"+item.Name+"」にして、共通音声も変更しますか？",
+                    "ChatGPT と Codex の共通音声を「"+Current+"」から「"+VoiceStyle.Display(item.Base)+"」に変更します。ほかの端末の次の通話にも反映されます。\n\n"+host.Body.Who+"の声を「"+item.Name+"」にして、共通音声も変更しますか？",
                     "共通音声の変更",MessageBoxButton.OKCancel,MessageBoxImage.Question,MessageBoxResult.Cancel)!=MessageBoxResult.OK)return;
                 writing=busy=true;Refresh();
                 statusLine.Text="設定を保存しています…";

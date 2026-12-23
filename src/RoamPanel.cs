@@ -29,7 +29,7 @@ namespace NagiDesk
                     if(roamDialog.Home){ReturnHome();return;}
                     if(!roamDialog.Accepted)return;
                     choice=roamDialog.Selection;
-                    if(DragonLook&&!ApplyLook(false)){failed=true;continue;}
+                    if(DragonLook&&!ApplyLook(Look.Cloud)){failed=true;continue;}
                     if(ApplyRoam(choice,choice!=RoamMode.Stay))return;
                     failed=true;
                 }
@@ -47,7 +47,7 @@ namespace NagiDesk
             readonly TextBlock detail=Label("",14,Ink,true);
             readonly TextBlock error=Label("設定を保存できませんでした。もう一度お試しください。",12,"#943C30");
             readonly Button apply;
-            readonly Familiar star=new Familiar(false){IsHitTestVisible=false};
+            readonly Familiar star;
             readonly TranslateTransform travel=new TranslateTransform();
             readonly Canvas route=new Canvas{Width=416,Height=150};
             readonly MotionClock timer=new MotionClock();
@@ -59,8 +59,9 @@ namespace NagiDesk
             internal RoamDialog(Chat host,RoamMode initial,bool failed,bool preview)
             {
                 switchToCloud=host.DragonLook;
+                star=new Familiar(switchToCloud?Look.Cloud:host.Body){IsHitTestVisible=false};
                 if(!preview&&host.IsVisible)Owner=host;
-                Title="たまのお散歩";FontFamily=Face;Topmost=true;ShowInTaskbar=false;
+                Title=host.Body.Who+"のお散歩";FontFamily=Face;Topmost=true;ShowInTaskbar=false;
                 WindowStartupLocation=Owner==null?WindowStartupLocation.CenterScreen:WindowStartupLocation.CenterOwner;
                 Width=preview?454:Math.Min(454,SystemParameters.WorkArea.Width);
                 MaxHeight=preview?506:Math.Min(506,SystemParameters.WorkArea.Height);
@@ -80,7 +81,7 @@ namespace NagiDesk
                 Place(top,emblem,Dock.Left);
                 var title=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
                 title.Children.Add(Label(Title,19,Page,true));
-                var status=Label("星雲の子専用　·　現在の設定　"+Names[Index(host.WalkMode)],12,Gold);
+                var status=Label((switchToCloud?"星雲の子専用　·　":"")+"現在の設定　"+Names[Index(host.WalkMode)],12,Gold);
                 Pad(status,0,2,0,0);title.Children.Add(status);top.Children.Add(title);
                 var header=new Border{Child=top,Background=B(Ink),Padding=new Thickness(17,10,12,11),CornerRadius=new CornerRadius(15,15,0,0)};
                 header.MouseLeftButtonDown+=delegate{if(Mouse.LeftButton==MouseButtonState.Pressed)DragMove();};

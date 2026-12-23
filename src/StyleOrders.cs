@@ -10,7 +10,7 @@ using System.Web.Script.Serialization;
 namespace NagiDesk
 {
     // Lasting requests about how Tama talks, such as 「もっと短く話して」. They are kept in the
-    // personality, one per line, so every connection, topic and look follows them after a restart.
+    // personality, one per line, so every connection and topic follows them after a restart.
     internal static class StyleOrders
     {
         internal const int Length=60;
@@ -40,14 +40,15 @@ namespace NagiDesk
             "一覧の2番を取り消されたなら {\"add\":[],\"remove\":[2]}\n"+
             "当てはまるものがなければ {\"add\":[],\"remove\":[]}";
 
-        internal static string Question(string[] orders,string previous,string message)
+        internal static string JudgeFor(string who){return Judge.Replace("たま",who);}
+        internal static string Question(string[] orders,string previous,string message,string who="たま")
         {
             var list=new string[orders.Length];
             for(int i=0;i<orders.Length;i++)list[i]=(i+1)+". "+orders[i];
             // 「それ」 usually points at the end of a long reply.
             string before=previous??"";
             if(before.Length>400)before="…"+before.Substring(before.Length-400);
-            return new JavaScriptSerializer().Serialize(new{今の注文=list,直前のたま=before,発言=message});
+            return new JavaScriptSerializer().Serialize(new Dictionary<string,object>{{"今の注文",list},{"直前の"+who,before},{"発言",message}});
         }
 
         internal static string[] Split(string text)
@@ -129,7 +130,7 @@ namespace NagiDesk
                     try{
                         var orders=StyleOrders.Split(profile.Orders);
                         var change=StyleOrders.Read(await judge(next.Connection,next.Key,
-                            StyleOrders.Question(orders,next.Previous,next.Message),op.Token),orders);
+                            StyleOrders.Question(orders,next.Previous,next.Message,Body.Who),op.Token),orders);
                         if(change==null)throw new InvalidOperationException();
                         if(!closing)LearnOrders(change);
                     }catch(Exception){
@@ -151,10 +152,10 @@ namespace NagiDesk
                 "話し方の注文を取り消しました　·　"+String.Join("、",change.Remove))+"\n人格設定の「記憶・その他」で直せます。");
         }
         // The connection that heard the request also judges it. No other service is involved.
-        static Task<string> AskJudge(int connection,string secret,string question,CancellationToken token)
+        Task<string> AskJudge(int connection,string secret,string question,CancellationToken token)
         {
-            if(connection==3||connection==5)return CodexChat.RunAsync(StyleOrders.Judge+"\n\n"+question,null,null,token);
-            return Brain.AskAsync(ModelFor(connection),secret,StyleOrders.Judge,question,token);
+            if(connection==3||connection==5)return CodexChat.RunAsync(StyleOrders.JudgeFor(Body.Who)+"\n\n"+question,null,null,token);
+            return Brain.AskAsync(ModelFor(connection),secret,StyleOrders.JudgeFor(Body.Who),question,token);
         }
     }
 }

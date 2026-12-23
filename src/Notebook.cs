@@ -128,7 +128,7 @@ namespace NagiDesk
                 "Claude Opus 5.6" }[provider];
             string topic = mode == 0 ? "日常" : "ゲーム制作";
             var dialog = new Window {
-                Owner = owner, Title = "たまのメモ", ShowInTaskbar = false,
+                Owner = owner, Title = "この会話のメモ", ShowInTaskbar = false,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Width = Math.Min(428, SystemParameters.WorkArea.Width),
                 Height = Math.Min(430, SystemParameters.WorkArea.Height),
@@ -144,7 +144,7 @@ namespace NagiDesk
             };
             var title = new DockPanel();
             Add(title, Chat.Label(service + "   ·   " + topic, 13, "#F1CC96", true), Dock.Right);
-            title.Children.Add(Chat.Label("たまのメモ", 18, Page, true));
+            title.Children.Add(Chat.Label("この会話のメモ", 18, Page, true));
             var header = new Border { Child = title, Background = Chat.B(Ink),
                 Padding = new Thickness(18, 12, 18, 12), CornerRadius = new CornerRadius(16, 16, 0, 0) };
             header.MouseLeftButtonDown += delegate { if (Mouse.LeftButton == MouseButtonState.Pressed) dialog.DragMove(); };

@@ -176,7 +176,7 @@ namespace NagiDesk
             Shine(t);
         }
         void InitShine(){
-            int[,] xy={{952,1040},{1056,966},{908,645},{1070,538},{422,474}};
+            int[,] xy={{952,1040},{1056,966},{908,645},{1070,538},{red?413:422,red?426:474}};
             anchors=new Bone[xy.GetLength(0)];
             var indices=new Int32Collection();
             for(int i=0;i<anchors.Length;i++){

@@ -31,14 +31,16 @@ namespace NagiDesk
                 (byte)(color.G*amount),(byte)(color.B*amount)));
         }
 
-        static Material JewelMaterial(Color color,byte kind)
+        Material JewelMaterial(Color color,byte kind)
         {
+            // Sapphire and amethyst become ruby and garnet.
+            if(red&&kind==1)color=Color.FromRgb(color.B,(byte)(color.R/2),(byte)(color.G*.4));
             // Gold picks up a broad warm reflection. Cut stones catch a
             // narrower cool highlight, and tiny stars stay bright in shadow.
             double glow=kind==0?.43:kind==1?.53:.87;
             double diffuse=kind==0?.68:kind==1?.57:.18;
             Color glint=kind==0?Color.FromRgb(117,89,52):
-                kind==1?Color.FromRgb(104,118,141):Color.FromRgb(60,53,45);
+                kind==1?red?Color.FromRgb(150,112,92):Color.FromRgb(104,118,141):Color.FromRgb(60,53,45);
             var material=new MaterialGroup();
             material.Children.Add(new DiffuseMaterial(Tint(color,diffuse)));
             material.Children.Add(new EmissiveMaterial(Tint(color,glow)));
@@ -67,10 +69,16 @@ namespace NagiDesk
                         group.Anchors[j]=Bind(x,y,z);
                     }
                     var indices=new Int32Collection(checked(faces*3));
-                    for(int j=0;j<faces*3;j++){
-                        int index=reader.ReadInt32();
-                        if(index<0||index>=count)throw new InvalidDataException("Tama.trim index");
-                        indices.Add(index);
+                    var corners=new int[3];
+                    for(int j=0;j<faces;j++){
+                        bool crest=true;
+                        for(int k=0;k<3;k++){
+                            int index=corners[k]=reader.ReadInt32();
+                            if(index<0||index>=count)throw new InvalidDataException("Tama.trim index");
+                            crest&=IsCrest(ref group.Anchors[index]);
+                        }
+                        // The crescent on the forehead is たま's. れお has a painted sun there.
+                        if(!red||!crest)foreach(int k in corners)indices.Add(k);
                     }
                     indices.Freeze();
                     group.Mesh.TriangleIndices=indices;
@@ -82,6 +90,7 @@ namespace NagiDesk
             }
         }
 
+        static bool IsCrest(ref Bone b){return b.x>350&&b.x<500&&b.y>360&&b.y<510;}
         double pendant;
         static bool IsPendant(ref Bone b){return b.x>688&&b.x<762&&b.y>430&&b.y<572&&b.z>160;}
         void PoseJewels()

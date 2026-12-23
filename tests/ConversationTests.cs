@@ -87,6 +87,11 @@ namespace NagiDesk
                 "commands versus descriptions");
             CheckConversation(Gesture("ねえ、たまちゃん、うなずいて")=="nod" && Gesture("たまに飛んでくる")==null &&
                 Gesture("おやすみ、たま")=="sleep","Tama address and ordinary adverb");
+            CheckConversation(Gesture("れお、一回転して！")=="spin" && Gesture("ねえ、レオくん、うなずいて")=="nod" &&
+                Gesture("LEOちょっと手を振って")=="wave" && Gesture("おやすみ、れお")=="sleep" && Gesture("いつもありがとう、玲央")=="happy" &&
+                Gesture("れお、かっこいい！")=="happy" && Gesture("れおが飛んで落ちる")==null,"the other name");
+            foreach(string name in new[]{"たま","れお","レオ","Leo"})
+                CheckConversation(EndPhrase.IsMatch(name+"、ストップ。") && Hold.IsMatch(name+"、ちょっと待って"),"called by name in a call: "+name);
 
             entry.Text="下書き";
             SetMode(1);
@@ -161,9 +166,9 @@ namespace NagiDesk
             await WaitForConversation(()=>pending==null,"snack reply");
             CheckConversation(mood()=="idle"&&History.Count==8&&History[7].Contains("星のクッキー")
                 &&audio.Spoken==3,"offline snack, release thinking state");
-            CheckConversation(Demo.Reply(Mode,History.ToArray(),History[6],null,null,false)!=History[7],
+            CheckConversation(Demo.Reply(Mode,History.ToArray(),History[6],null,null,Look.Cloud)!=History[7],
                 "varied snack response");
-            CheckConversation(!Demo.Reply(Mode,null,History[6],null,null,true).Contains("星のクッキー"),
+            CheckConversation(!Demo.Reply(Mode,null,History[6],null,null,Look.Dragon).Contains("星のクッキー"),
                 "no dragon snack response");
         }
     }

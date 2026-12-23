@@ -122,6 +122,9 @@ namespace NagiDesk
             var listed=(System.Collections.IList)data["今の注文"];
             Check((string)listed[0]=="1. 返事は短めにする"&&(string)listed[1]=="2. 敬語を使わない"&&(string)data["発言"]=="</x>「やめて」\"}"&&
                 ((string)data["直前のたま"]).EndsWith("前終")&&((string)data["直前のたま"]).Length==401,"question is quoted data");
+            data=json.Deserialize<Dictionary<string,object>>(StyleOrders.Question(orders,"おう。","もっと短く話して","れお"));
+            Check(data.Count==3&&(string)data["直前のれお"]=="おう。"&&StyleOrders.JudgeFor("たま")==StyleOrders.Judge&&
+                StyleOrders.JudgeFor("れお").Contains("「直前のれお」")&&!StyleOrders.JudgeFor("れお").Contains("たま"),"the judge knows who is meant");
 
             var change=StyleOrders.Read("```json\n{\"add\":[\"返事は 長めに\\nする\"],\"remove\":[1]}\n```",orders);
             Check(change!=null&&change.Apply("返事は短めにする\n敬語を使わない")=="敬語を使わない\r\n返事は 長めに する","replace an order");
@@ -308,7 +311,16 @@ namespace NagiDesk
                 host.Exchange("もっと短く話して","うん");
                 MemoryTests.Check(asked.Count==count,"the demo asks nobody");
                 host.ProviderId=1;host.key.Password="fixture-credential";
-                MemoryTests.Check(host.ApplyLook(true)&&host.persona.Contains("青晶の竜")&&host.persona.Contains("・質問で終わらない"),"both looks");
+                MemoryTests.Check(host.ApplyLook(Look.Dragon)&&host.persona.Contains("青晶の竜")&&host.persona.Contains("・質問で終わらない"),"both looks");
+                // れお has orders of its own.
+                MemoryTests.Check(host.ApplyLook(Look.Reo)&&host.profile.Orders==""&&!host.persona.Contains("・質問で終わらない"),"not told to Reo");
+                await judge("敬語にして","{\"add\":[\"敬語で話す\"],\"remove\":[]}");
+                MemoryTests.Check(asked[asked.Count-1].Contains("直前のれお")&&host.profile.Orders=="敬語で話す"&&host.persona.EndsWith("・敬語で話す"),"told to Reo");
+                host.Exchange("もっと短く話して","おう");
+                MemoryTests.Check(!host.ApplyLook(Look.Cloud)&&host.Body==Look.Reo,"no change of speaker while judging");
+                answer.SetResult(MemoryTests.Nothing);
+                await WaitMemory(()=>host.judging==null,"judgement for Reo");
+                MemoryTests.Check(host.ApplyLook(Look.Cloud)&&host.profile.Orders=="質問で終わらない","not told to Tama");
                 host.Exchange("もっと短く話して","うん");
             }finally{host.Finish();}
             MemoryTests.Check(stop.IsCancellationRequested,"closing stops the judge");

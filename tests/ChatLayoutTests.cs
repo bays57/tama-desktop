@@ -212,7 +212,7 @@ namespace NagiDesk
     internal sealed partial class Desktop
     {
         // Menus only: no tray icon, window position or input devices.
-        internal Desktop(Chat host){chat=host;actor=new Familiar(host.DragonLook);hint=new Border{Child=Chat.Label("クリックで話す",12,"#343D67",true)};}
+        internal Desktop(Chat host){chat=host;actor=new Familiar(host.Body);hint=new Border{Child=Chat.Label("クリックで話す",12,"#343D67",true)};}
         internal void CheckMenus()
         {
             Action<bool,string> check=ChatLayoutTests.Check;
@@ -221,6 +221,7 @@ namespace NagiDesk
             check(find("設定").Items.OfType<MenuItem>().Select(item=>(string)item.Header).SequenceEqual(settings),"settings of the pet");
             check(find("しぐさ").Items.Count==8+Familiar.IdleActs.Length&&find("大きさ・位置").Items.Count==5,"gestures and position");
             check(find("ここで止まる")!=null==Roams&&find("Codex 音声連携")==null,"only what applies now");
+            check(find("たまと話す")!=null&&find("おやつをあげる")!=null,"addressed by name");
             find("しぐさ").Items.OfType<MenuItem>().First(item=>(string)item.Header=="うなずく").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             check(mood=="nod","gesture from the menu");
             using(var tray=TrayMenu()){
@@ -230,6 +231,10 @@ namespace NagiDesk
                 check(group.DropDownItems.Cast<Forms.ToolStripItem>().Select(item=>item.Text).SequenceEqual(settings),"settings of the tray");
                 check(names.Contains("たまを呼び戻す")&&names.Contains("通話を終了")&&names.Contains("終了"),"tray");
             }
+            check(chat.ApplyLook(Look.Reo)&&find("れおと話す")!=null&&find("おやつをあげる")!=null&&
+                find("しぐさ").Items.Count==8+Familiar.IdleActs.Length,"the same menu for Reo");
+            using(var tray=TrayMenu())check(tray.Items[0].Text=="れおを呼び戻す","tray for Reo");
+            check(chat.ApplyLook(Look.Cloud),"back to Tama");
         }
 
         // With the chat closed, the pet shows the call and can end it.

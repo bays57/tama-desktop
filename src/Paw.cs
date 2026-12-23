@@ -47,9 +47,9 @@ namespace NagiDesk
                 mesh.Freeze();
                 return new GeometryModel3D(mesh,finish);
             }
-            internal Paw(){
-                fur=Finish("#FFFAF9","#F1DEDF","#CFB6BF");
-                beans=Finish("#FFE1DC","#F0B8B6","#D99095");
+            internal Paw(bool red){
+                fur=red?Finish("#FFFBF2","#F3E2CF","#D9A78E"):Finish("#FFFAF9","#F1DEDF","#CFB6BF");
+                beans=red?Finish("#FFC0B4","#E8847C","#C25A58"):Finish("#FFE1DC","#F0B8B6","#D99095");
                 arm=Ball(fur,0,0,0,1,1,1);
                 group.Children.Add(arm);
                 hand.Children.Add(Ball(fur,0,0,0,72,77,65));
@@ -118,7 +118,7 @@ namespace NagiDesk
                 }
                 return;
             }
-            if(raisedPaw==null){raisedPaw=new Paw();MakePawSkin();}
+            if(raisedPaw==null){raisedPaw=new Paw(red);MakePawSkin();}
             if(front.TextureCoordinates!=raisedUV){
                 front.TextureCoordinates=raisedUV;
                 root.Children.Add(raisedPaw.group);

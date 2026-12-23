@@ -33,14 +33,15 @@ namespace NagiDesk
         readonly MeshGeometry3D face=new MeshGeometry3D();
         readonly GeometryModel3D head;
         readonly Material awake,rest,smiling,thought;
-        Surface lips,tongue;
+        Surface lips,tongue,fang;
         static Stream Asset(string id){return Assembly.GetExecutingAssembly().GetManifestResourceStream(id);}
-        readonly bool dragon;
-        static BitmapSource mainArt,dragonArt;
+        // れお shares the rig of the cloud, and with it every gesture. The paint, the jewels and the face are its own.
+        readonly bool dragon,red;
+        static readonly System.Collections.Generic.Dictionary<string,BitmapSource> gallery=new System.Collections.Generic.Dictionary<string,BitmapSource>();
         static readonly BitmapSource[] portraits=new BitmapSource[2];
-        internal static BitmapSource Portrait(bool dragon,bool happy=false)
+        internal static BitmapSource Portrait(Look look,bool happy=false)
         {
-            if(dragon)return Artwork("",true);
+            if(look!=Look.Cloud)return Artwork("",look);
             int i=happy?1:0;
             if(portraits[i]!=null)return portraits[i];
             var photo=new BitmapImage();
@@ -50,15 +51,18 @@ namespace NagiDesk
             }
             photo.Freeze();portraits[i]=photo;return photo;
         }
-        internal static BitmapSource Artwork(string name,bool dragon=false)
+        // れお's other faces are only the part of the picture that changes, at FaceArea.
+        internal static readonly Rect FaceArea=new Rect(120/1254.0,440/1254.0,520/1254.0,290/1254.0);
+        internal static BitmapSource Artwork(string name,Look look)
         {
-            if(dragon&&dragonArt!=null)return dragonArt;
-            if(!dragon&&name==""&&mainArt!=null)return mainArt;
+            string id=(look==Look.Dragon?"Dragon":look==Look.Reo?"Reo":"Star")+name+".png";
+            BitmapSource known;
+            if(gallery.TryGetValue(id,out known))return known;
             var bitmap=new BitmapImage();
-            using(var file=Asset(dragon?"Dragon.png":"Star"+name+".png")){
+            using(var file=Asset(id)){
                 bitmap.BeginInit();bitmap.StreamSource=file;bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.EndInit();
             }
-            bitmap.Freeze();if(dragon)dragonArt=bitmap;else if(name=="")mainArt=bitmap;return bitmap;
+            bitmap.Freeze();if(name=="")gallery[id]=bitmap;return bitmap;
         }
         // Restore the orientation stored in an existing layout.
         public void Mirror(){mirror=!mirror;viewSide.ScaleX=mirror?-1:1;}
@@ -112,10 +116,10 @@ namespace NagiDesk
         }
         Point3D FacePoint(double x,double y,double offset)
         {return Deform(Bind(x,y,Z(x,y)))+new Vector3D(0,0,offset);}
-        public Familiar():this(false){}
-        public Familiar(bool isDragon)
+        public Familiar():this(Look.Cloud){}
+        public Familiar(Look look)
         {
-            dragon=isDragon;
+            dragon=look==Look.Dragon;red=look==Look.Reo;
             var camera=new OrthographicCamera(new Point3D(0,0,3000),new Vector3D(0,0,-1),new Vector3D(0,1,0),1390);
             var viewport=new Viewport3D{Camera=camera,ClipToBounds=false,
                 RenderTransformOrigin=new Point(.5,.5),RenderTransform=viewSide};
@@ -165,10 +169,11 @@ namespace NagiDesk
             root.Children.Add(new GeometryModel3D(back,mat));
             // Keep the head pivot inside the shallower sculpted face.
             cx=402;cy=631;cz=dragon?209:167;
-            lips=new Surface(root,"#2D1720",dragon?"#48272B":"#5B3232",24);
+            lips=new Surface(root,red?"#33090D":"#2D1720",dragon?"#48272B":red?"#6B1E1E":"#5B3232",24);
             tongue=new Surface(root,dragon?"#C78678":"#E38B8E",dragon?"#874944":"#A0525D",24);
             if(dragon)InitDragon();
             else{InitJewels();InitShine();}
+            if(red)fang=new Surface(root,"#FFFFFF","#FFF1DE",2);
             viewport.Children.Add(new ModelVisual3D{Content=scene});Children.Add(viewport);
             Animate(.01,0,0,"idle",0);
         }
@@ -177,8 +182,10 @@ namespace NagiDesk
             var box=new Rect(0,0,1,1);
             var art=new DrawingGroup();
             using(var context=art.Open()){
-                context.DrawRectangle(new SolidColorBrush(dragon?Color.FromRgb(62,54,56):Color.FromRgb(244,228,228)),null,box);
-                context.DrawImage(Artwork(name,dragon),box);
+                context.DrawRectangle(new SolidColorBrush(dragon?Color.FromRgb(62,54,56):red?Color.FromRgb(214,84,70):Color.FromRgb(244,228,228)),null,box);
+                var look=dragon?Look.Dragon:red?Look.Reo:Look.Cloud;
+                if(red&&name!="")context.DrawImage(Artwork("",look),box);
+                context.DrawImage(Artwork(name,look),red&&name!=""?FaceArea:box);
                 if(!dragon)context.DrawRectangle(new SolidColorBrush(Color.FromArgb(18,0,0,0)),null,box);
             }
             var brush=new DrawingBrush(art) {ViewportUnits=BrushMappingMode.Absolute,Viewport=box,Stretch=Stretch.Fill};
@@ -202,8 +209,10 @@ namespace NagiDesk
             for(int j=0;j<n;j++)for(int i=0;i<n;i++){
                 double value=i/(n-1.0), hue=j/(n-1.0)-.5;int p=(j*n+i)*4;
                 const double a=.3;
-                pixels[p]=(byte)(255*Sat(value-a*hue+.015));pixels[p+1]=(byte)(255*Sat(value-.10*hue));
-                pixels[p+2]=(byte)(255*Sat(value+a*hue));pixels[p+3]=255;
+                double r=value+a*hue,g=value-.10*hue,b=value-a*hue+.015;
+                // The rig knows only the blue cloud. For れお its light and shade become a flame.
+                if(red){r=1-1.3*Math.Pow(1-value,1.6);g=.86*Math.Pow(value,3.3);b=.75*Math.Pow(value,3.2);}
+                pixels[p]=(byte)(255*Sat(b));pixels[p+1]=(byte)(255*Sat(g));pixels[p+2]=(byte)(255*Sat(r));pixels[p+3]=255;
             }
             var src=BitmapSource.Create(n,n,96,96,PixelFormats.Bgra32,null,pixels,n*4);
             return new ImageBrush(src){ViewportUnits=BrushMappingMode.Absolute,Viewport=new Rect(0,0,1,1),Stretch=Stretch.Fill};
@@ -233,21 +242,30 @@ namespace NagiDesk
             public void Flush(){mesh.Positions=new Point3DCollection(vertices);}
             public void Clear(){if(mesh.Positions.Count>0)mesh.Positions=new Point3DCollection();}
         }
+        // The painted smirk of れお, every 15 units from x=340.
+        static readonly double[] Smirk={638.5,636.5,643,646.5,640.5};
         void Expression()
         {
             if(dragon){DragonExpression();return;}
             head.Material=joy>.55?smiling:close>.55?rest:curious>.42?thought:awake;
-            if(open<.01){lips.Clear();tongue.Clear();return;}
+            if(open<.01){lips.Clear();tongue.Clear();if(red)fang.Clear();return;}
             for(int j=0;j<=24;j++) {
                 double t=j/24.0,h=Math.Sin(Math.PI*t);
                 double x=336+52*t;
                 double y=633+.10*(x-362)+7*Math.Sin(Math.Abs(x-362)*.073);
                 double gap=open*h*(31-8*Math.Sin(Math.Abs(x-362)*.073));
+                if(red){
+                    int k=Math.Min(3,j/6);double v=j/6.0-k;
+                    x=340+60*t;y=Smirk[k]+v*(Smirk[k+1]-Smirk[k]);gap=open*h*29;
+                }
                 lips.Set(j,FacePoint(x,y-2*h,13),FacePoint(x,y+gap,14));
                 double w=Sat((h-.33)*1.25);
                 tongue.Set(j,FacePoint(x,y+gap-w*open*16,16),FacePoint(x,y+gap,16));
             }
             lips.Flush();tongue.Flush();
+            if(!red)return;
+            for(int j=0;j<=2;j++)fang.Set(j,FacePoint(386+6*j,646-j,18),FacePoint(391.5+j*.5,j==1?646+15*Sat(open*3):646-j,18));
+            fang.Flush();
         }
         public void Animate(double t,double dx,double dy,string mood,double age)
         {

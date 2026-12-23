@@ -83,7 +83,7 @@ namespace NagiDesk
                 Place(layout,header,Dock.Top);
                 var close=Btn("×",Close,Ink,Page,18);close.IsCancel=true;
                 AutomationProperties.SetName(close,"閉じる");Place(top,close,Dock.Right);
-                var icon=new Image{Source=Familiar.Portrait(chat.DragonLook),Width=43,Height=43};
+                var icon=new Image{Source=Familiar.Portrait(chat.Body),Width=43,Height=43};
                 RenderOptions.SetBitmapScalingMode(icon,BitmapScalingMode.HighQuality);
                 Pad(icon,0,0,10,0);Place(top,icon,Dock.Left);
                 var title=new StackPanel{VerticalAlignment=VerticalAlignment.Center};

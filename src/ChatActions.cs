@@ -32,7 +32,7 @@ namespace NagiDesk
             if(pending!=null||handsFree)return;
             StopAudio();
             int n=History.Count;
-            string last=n>=2?(History[n-2].StartsWith(GameShot.Marker,StringComparison.Ordinal)?"":"自分　")+History[n-2]+"\nたま　"+History[n-1]:"";
+            string last=n>=2?Transcript(n-2)+"\n"+Transcript(n-1):"";
             if(Notebook.Edit(this,ProviderId,mode,last)){
                 UpdateInfo(); SetStatus("メモを更新しました。");
             }
@@ -103,6 +103,7 @@ namespace NagiDesk
                          new[]{"遊びを考える","操作感を磨く","テストの相談"};
             string[] prompts=mode==0?new[]{"ちょっと聞いてほしいことがあるんだ。","たま、さっきから何を考えてたの？","少し息抜きしよう。何か面白い話ある？"}:
                 new[]{"今あるものだけで、意外な遊び方を一つ考えたい。今のルールは、","操作したときに、もう少し気持ちよさが欲しい。気になるのは、","テスト中に気になった場面を一緒に見てほしい。"};
+            if(Body==Look.Reo){captions=ReoVoice.Captions[mode];prompts=ReoVoice.Prompts[mode];}
             var tips=Tips(3);
             for(int i=0;i<3;i++){
                 string value=prompts[i];
@@ -152,7 +153,7 @@ namespace NagiDesk
             if(!CanAttach)return;
             StopAudio();
             var dlg=new Microsoft.Win32.OpenFileDialog{
-                Title=log?"プレイテストのログを選ぶ":"たまと読む資料を選ぶ",
+                Title=log?"プレイテストのログを選ぶ":Body.Who+"と読む資料を選ぶ",
                 Filter=log?"テキストログ|*.log;*.txt":Attachment.Filter,CheckFileExists=true
             };
             if(dlg.ShowDialog(this)==true)Stage(dlg.FileName,log);

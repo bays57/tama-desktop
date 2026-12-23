@@ -87,6 +87,9 @@ namespace NagiDesk
             transcript.Push(true,"たま、",2700,2780,2300);
             transcript.Push(true,"ストップ。",2780,2950,2520);
             Check(transcript.Tick(3100)!=null,"spoken stop");
+            var other=new LiveCaptions((k,v)=>{});
+            other.Push(true,"れお、ストップ。",2700,2950,2520);
+            Check(other.Tick(3100)!=null,"spoken stop to Reo");
             var total=new LiveCaptions((k,v)=>{});
             total.Push(true,"a",0,1,1799000);
             Check(total.Tick(1800000)!=null,"time limit");

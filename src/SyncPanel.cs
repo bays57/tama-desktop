@@ -51,7 +51,7 @@ namespace NagiDesk
         }
         internal void SyncOptions(string preview=null)
         {
-            if(!CanLink){SetStatus("たまの通話や読み上げが終わったら連携できます。");return;}
+            if(!CanLink){SetStatus(Body.Who+"の通話や読み上げが終わったら連携できます。");return;}
             var win=new Window{Title="Codex 音声連携",ShowInTaskbar=false,Owner=preview==null?this:null,
                 FontFamily=Face,WindowStartupLocation=WindowStartupLocation.CenterOwner,Width=Math.Min(440,SystemParameters.WorkArea.Width),
                 SizeToContent=SizeToContent.Height,MaxHeight=SystemParameters.WorkArea.Height,WindowStyle=WindowStyle.None,
@@ -61,7 +61,7 @@ namespace NagiDesk
                 Child=new ScrollViewer{Content=view,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled}};
             var heading=new DockPanel();
             var cancel=Btn("×",win.Close,Ink,Page,17);cancel.IsCancel=true;Place(heading,cancel,Dock.Right);
-            var icon=new Image{Source=Familiar.Portrait(DragonLook,true),Width=46,Height=46,Stretch=Stretch.Uniform};
+            var icon=new Image{Source=Familiar.Portrait(Body,true),Width=46,Height=46,Stretch=Stretch.Uniform};
             RenderOptions.SetBitmapScalingMode(icon,BitmapScalingMode.HighQuality);Pad(icon,0,0,11,0);Place(heading,icon,Dock.Left);
             heading.Children.Add(Label("Codex 音声連携",17,Page,true));
             var top=new Border{Background=B(Ink),Padding=new Thickness(16,10,12,10),CornerRadius=new CornerRadius(15,15,0,0),Child=heading};
@@ -69,16 +69,16 @@ namespace NagiDesk
             view.Children.Add(top);
             var box=new StackPanel{Margin=new Thickness(21,17,21,17)};
             view.Children.Add(box);
-            box.Children.Add(Label("Codex で話す声に、たまの口と翼が動きます",15,Ink,true));
-            var desc=Label("たまは公式アプリの再生音量だけを使います。マイク、録音、API キーは使いません。通話は Codex の利用枠を使います。",13,Muted);
+            box.Children.Add(Label("Codex で話す声に、"+Body.Who+"の口と翼が動きます",15,Ink,true));
+            var desc=Label(Body.Who+"は公式アプリの再生音量だけを使います。マイク、録音、API キーは使いません。通話は Codex の利用枠を使います。",13,Muted);
             Pad(desc,0,7,0,14);box.Children.Add(desc);
             var details=new StackPanel();
-            details.Children.Add(Label("新しい会話でたまを呼ぶ",14,Ink,true));
+            details.Children.Add(Label("新しい会話で"+Body.Who+"を呼ぶ",14,Ink,true));
             var how=Label("下書きの話し方を確認して送信し、Codex で「音声チャットを開始」を押してください。",13,Muted);
             Pad(how,0,6,0,10);details.Children.Add(how);
             var open=Btn("連携して Codex に下書きを開く",delegate{
                 if(!EnableLink())return;
-                if(CodexSync.OpenDraft(DragonLook)){
+                if(CodexSync.OpenDraft(Body)){
                     win.Close();
                     if(RequestHide!=null)RequestHide();
                 }else how.Text="Codex を開けませんでした。下の「話し方をコピー」を使い、Codex に貼り付けてください。";
@@ -93,17 +93,17 @@ namespace NagiDesk
             current.MinHeight=39;Pad(current,0,11,0,9);box.Children.Add(current);
             var actions=new System.Windows.Controls.Primitives.UniformGrid{Columns=2};
             var copy=Btn("話し方をコピー",delegate{
-                try{Clipboard.SetText(CodexSync.PromptFor(DragonLook));how.Text="コピーしました。使いたい Codex の会話に貼り付けて送信してください。";}
+                try{Clipboard.SetText(CodexSync.PromptFor(Body));how.Text="コピーしました。使いたい Codex の会話に貼り付けて送信してください。";}
                 catch{how.Text="コピーできませんでした。少し待ってもう一度試してください。";}
             },Pale,Ink,12);
-            copy.ToolTip=CodexSync.PromptFor(DragonLook);Pad(copy,0,0,4,0);actions.Children.Add(copy);
+            copy.ToolTip=CodexSync.PromptFor(Body);Pad(copy,0,0,4,0);actions.Children.Add(copy);
             var test=Btn("動きを試す  ·  無音",delegate{Sync.Preview();RefreshLink();},Pale,Ink,12);
             Pad(test,4,0,0,0);actions.Children.Add(test);box.Children.Add(actions);
             if(Sync.Enabled){
                 var stop=Btn("連携を解除する",delegate{StopLink();win.Close();},"#F5E8E5","#84322D",13);
                 Pad(stop,0,10,0,0);box.Children.Add(stop);
             }
-            var privacy=Label("下書きとコピーには定型の紹介文を使います。人格設定の編集内容・記憶・履歴・メモは含みません。同じアプリの通知音にも反応することがあります。解除はたまを右クリック。通話の終了は Codex 側で操作します。",12,Muted);
+            var privacy=Label("下書きとコピーには定型の紹介文を使います。人格設定の編集内容・記憶・履歴・メモは含みません。同じアプリの通知音にも反応することがあります。解除は"+Body.Who+"を右クリック。通話の終了は Codex 側で操作します。",12,Muted);
             Pad(privacy,1,13,1,0);box.Children.Add(privacy);
             if(preview!=null){
                 var content=(FrameworkElement)win.Content; win.Content=null;

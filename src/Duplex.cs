@@ -21,9 +21,9 @@ namespace NagiDesk
         bool inCall,dictation,talking,heldSpeech,overlap,answered;
         string liveMine="",liveReply="";
         LocalAnswer current;
-        static readonly Regex EndPhrase=new Regex(@"^(?:(?:タマ|たま|玉|多摩|(?i:tama))ー?[、, ]*)?(?:ストップ|通話終了|停止|(?:通話|会話)(?:を)?(?:終了|終わり|終わって|止めて)|おしまい|ここまで|おやすみ(?:なさい)?)[。！!、\s]*$");
+        static readonly Regex EndPhrase=new Regex("^(?:"+Look.Called+@"[、, ]*)?(?:ストップ|通話終了|停止|(?:通話|会話)(?:を)?(?:終了|終わり|終わって|止めて)|おしまい|ここまで|おやすみ(?:なさい)?)[。！!、\s]*$");
         static readonly Regex Backchannel=new Regex(@"^(?:うん|ええ|へえ|ほう|なるほど|そうそう|はい|ふん|ああ|うんうん)[。!！、\s]*$");
-        static readonly Regex Hold=new Regex(@"^(?:(?:タマ|たま|玉|多摩|(?i:tama))ー?[、, ]*)?(?:待って|ちょっと待って|静かに|ちょっと黙って)[。!！、\s]*$");
+        static readonly Regex Hold=new Regex("^(?:"+Look.Called+@"[、, ]*)?(?:待って|ちょっと待って|静かに|ちょっと黙って)[。!！、\s]*$");
         const string SpeechStyle="\n短い日本語の音声会話です。気軽な一言から入って。最初の一文に気持ちか意見をひとつ、長くても二文くらい。毎回聞き返さない。見出し、話者名、ト書き、顔文字、記号の飾りは不要。聞き間違いらしい箇所は話の前後で補い、肝心な所だけ確認して。";
         void Meter(double amount,string source){
             meter.Visibility=System.Windows.Visibility.Visible;
@@ -51,7 +51,7 @@ namespace NagiDesk
                     if(dictation){Pause();SetStatus("聞き取りを終了しました。");return;}
                     StopWatching();StopAudio();
                     SetStatus(now>=Longest?"開始から30分たったので、通話を終了しました。":"90秒間話しかけられなかったので、通話を終了しました。");
-                    CallEnded(TimesUp);
+                    CallEnded(Body.TimesUp);
                 };
             }
             callTimer.Start();
@@ -71,7 +71,6 @@ namespace NagiDesk
         // Between gestures. In a call the pet shows whose turn it is.
         internal string Pose{get{return !handsFree?"idle":playing?"speak":current!=null||pending!=null?"think":"listen";}}
 
-        const string TimesUp="いったん通話を終わりにするね。続けるなら、もう一度かけてね。";
         // The call ended without being asked to. For someone looking at another window, a line in this one is not enough.
         void CallEnded(string said)
         {
@@ -114,8 +113,8 @@ namespace NagiDesk
                 if(DirectMode){
                     bool useK=DirectCotton.Enabled;
                     ReleaseSpeech();
-                    var directions=useK?persona+"\n最初の一文を短く自然に言い切り、続けても二文まで。質問の最後は「？」にして、息の切れ目だけに読点を打って。":chosenStyle.Perform(persona);
-                    var config=DirectPrompt(directions,Mode,History,ConversationMemo(Notebook.Read(5,mode)));
+                    var directions=useK?Role+"\n最初の一文を短く自然に言い切り、続けても二文まで。質問の最後は「？」にして、息の切れ目だけに読点を打って。":chosenStyle.Perform(Role);
+                    var config=DirectPrompt(directions,Mode,Body.Recall(History),ConversationMemo(Notebook.Read(5,mode)),Body);
                     SetStatus("Codex 直接通話を準備中…");
                     direct=new CodexRtc(Dispatcher,delegate(string kind,string value){
                         if(!closing&&id==session&&inCall)LiveEvent(kind,value);
@@ -128,20 +127,20 @@ namespace NagiDesk
                     realtime=new Realtime(Dispatcher,delegate(string kind,string value){
                         if(!closing&&id==session&&inCall)LiveEvent(kind,value);
                     }){Masculine=masculine};
-                    realtime.Start(key.Password,persona,Mode,History.ToArray(),memo);
+                    realtime.Start(key.Password,Role,Mode,Body.Recall(History),memo);
                     return;
                 }
                 SetStatus("日本語認識を準備中…　「聞いています」が合図です。");
                 PrepareSpeech();
-                if(UseCodex)speechConnection=new CodexStream();
+                if(UseCodex)speechConnection=new CodexStream(Body.Who);
                 WatchCall();
                 Mic.Start(delegate(string kind,string text){
                     if(!closing&&id==session&&inCall)LocalEvent(kind,text);
                 });
             }catch(InvalidOperationException e){VoiceError(e.Message);}
         }
-        internal static DirectSession DirectPrompt(string character,string topic,List<string> history,string memo){
-            return DirectSession.Conversation(character,topic,history,memo);
+        internal static DirectSession DirectPrompt(string character,string topic,IList<string> history,string memo,Look look=null){
+            return DirectSession.Conversation(character,topic,history,memo,look);
         }
         void EndDuplex()
         {
@@ -170,11 +169,12 @@ namespace NagiDesk
             if(String.IsNullOrWhiteSpace(message))return;
             if(Brain.LooksLikeApiKey(message))message="（認証情報を非表示）";
             int n=History.Count;
-            if(n==0&&!user){History.Add("（通話開始）");n++;}
+            // A character that speaks first needs a line to answer, and must not continue a reply by the other one.
+            if(!user&&n%2==0&&(n==0||Look.Speaker(History,n-1)!=Body.Who)){History.Add("（通話開始）");n++;}
             string asked=null,before="";
             if(user==(n%2==0)){
-                if(!user){asked=History[n-1];if(n>1)before=History[n-2];}
-                History.Add(message);
+                if(!user){asked=History[n-1];if(n>1)before=Body.Recall(History)[n-2];}
+                History.Add(user?message:Body.Sign(message));
             }else History[n-1]+="\n"+message;
             if(History.Count>TalkLog.Lines)History.RemoveRange(0,2);
             SaveTalk();RenderHistory();
@@ -194,7 +194,7 @@ namespace NagiDesk
                 case "motion":move(value);return;
                 case "state":SetStatus(value);return;
                 case "error":VoiceError(value);return;
-                case "end":Pause();SetStatus(value);if(value!=LiveCaptions.Asked)CallEnded(TimesUp);return;
+                case "end":Pause();SetStatus(value);if(value!=LiveCaptions.Asked)CallEnded(Body.TimesUp);return;
                 case "input":liveMine=value;break;
                 case "output":liveReply=value;break;
                 case "user":
@@ -207,7 +207,7 @@ namespace NagiDesk
                 default:return;
             }
             Caption((liveMine.Length>0?"自分　"+liveMine:"")+(liveMine.Length>0&&liveReply.Length>0?"\n":"")+
-                (liveReply.Length>0?"たま　"+liveReply:""));
+                (liveReply.Length>0?Body.Who+"　"+liveReply:""));
         }
         void Waiting()
         {
@@ -284,7 +284,7 @@ namespace NagiDesk
             move("think");SetStatus("考え中　·　続けて話しても大丈夫です");
             try{
                 string msg=History[History.Count-1];
-                var prior=History.GetRange(0,History.Count-1).ToArray();
+                var prior=Body.Recall(History.GetRange(0,History.Count-1));
                 reply.Action=Gesture(msg,DragonLook);
                 if(reply.Action=="snack"){move("snack");reply.Action=null;}
                 Action<string> fragment=delegate(string part){
@@ -297,9 +297,9 @@ namespace NagiDesk
                 string answer;
                 if(DemoMode){
                     await Task.Delay(130,reply.Stop.Token);
-                    answer=Demo.Reply(Mode,prior,msg,null,null,DragonLook);
+                    answer=Demo.Reply(Mode,prior,msg,null,null,Body);
                 }else if(watch!=null)answer=await ConsultGame(msg,prior,reply.Stop.Token,fragment);
-                else answer=await SpokenReply(persona+(viewLost?GameShot.Ended:"")+SpeechStyle,prior,msg,null,fragment,reply.Stop.Token);
+                else answer=await SpokenReply(Role+(viewLost?GameShot.Ended:"")+SpeechStyle,prior,msg,null,fragment,reply.Stop.Token);
                 if(current!=reply||!inCall)return;
                 answered=reply.Completed=true;reply.Answer=answer.Trim();
                 string missing=answer.Substring(Math.Min(reply.Received,answer.Length));
@@ -311,7 +311,7 @@ namespace NagiDesk
                 if(!answered){VoiceError(ex is InvalidOperationException?ex.Message:"音声の返事を取得できませんでした。");return;}
                 // One failure in a working call is no reason to hang up. The caller may be looking at a game, so say it.
                 answered=false;CancelAnswer(true);
-                Interject("ごめん、返事が途切れちゃった。もう一回話してみて。",null);
+                Interject(Body.Lost,null);
             }finally{reply.Stop.Dispose();}
         }
         // Say something that does not answer the caller's last line.
@@ -341,7 +341,7 @@ namespace NagiDesk
         void ShowPhrase(LocalAnswer reply)
         {
             if(reply==null||current!=reply||!inCall||talking)return;
-            Caption("たま　"+reply.Phrase);
+            Caption(Body.Who+"　"+reply.Phrase);
             if(!reply.Audible){
                 move("think");SetStatus("声を準備中…　·　続けて話せます");
                 return;

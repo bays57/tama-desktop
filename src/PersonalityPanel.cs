@@ -81,7 +81,7 @@ namespace NagiDesk
             internal PersonalityDialog(Chat owner,bool preview){
                 host=owner;
                 if(!preview&&owner.IsVisible)Owner=owner;
-                Title="たまの人格設定";ShowInTaskbar=false;Topmost=true;FontFamily=Face;
+                Title=owner.Body.Who+"の人格設定";ShowInTaskbar=false;Topmost=true;FontFamily=Face;
                 WindowStartupLocation=Owner==null?WindowStartupLocation.CenterScreen:WindowStartupLocation.CenterOwner;
                 Width=preview?534:Math.Min(534,SystemParameters.WorkArea.Width);
                 Height=preview?632:Math.Min(632,SystemParameters.WorkArea.Height);
@@ -118,9 +118,10 @@ namespace NagiDesk
                 actions.Children.Add(new Grid());footer.Children.Add(actions);
                 layout.Children.Add(body);
 
-                AddTrait(0,"かわいらしさ","控えめ","甘えん坊","たま、かわいいね");
+                bool blunt=owner.Body==Look.Reo;
+                AddTrait(0,"かわいらしさ","控えめ","甘えん坊",owner.Body.Who+"、かわいいね");
                 AddTrait(1,"寄り添い方","さっぱり","寄り添う","今日は疲れたよ");
-                AddTrait(2,"意見の伝え方","控えめ","はっきり","演出、長くする？");
+                AddTrait(2,"意見の伝え方",blunt?"言葉を選ぶ":"控えめ",blunt?"忖度なし":"はっきり","演出、長くする？");
                 var hint=Label("返事は各スライダーに合わせた見本です。オフラインデモは定型文です。",12,Muted);
                 Pad(hint,0,9,0,0);pages[0].Children.Add(hint);
 
@@ -129,9 +130,9 @@ namespace NagiDesk
                 feelings=Field(1,"喜び方・照れ方・落ち込んだとき",Personality.FeelingsLimit,104);
                 speech=Field(2,"口調・口癖・返事の長さ",Personality.SpeechLimit,103);
                 examples=Field(2,"会話のお手本",Personality.ExamplesLimit,177);
-                Tip(2,"「私」と「たま」のやり取りを書いてください。お手本は話し方の参考に使い、思い出とは区別します。");
+                Tip(2,"「私」と「"+owner.Body.Who+"」のやり取りを書いてください。お手本は話し方の参考に使い、思い出とは区別します。");
                 memories=Field(3,"共通の記憶",Personality.MemoryLimit,111);
-                Tip(3,"ここに書いた内容は、日常・ゲーム制作・通話で共通です。すべての接続先に送ってよい内容だけを書いてください。接続先ごとに残す内容は、会話画面の「設定」にある「この会話のメモ」へ。");
+                Tip(3,"ここに書いた内容は、日常・ゲーム制作・通話で共通で、「たま」と「れお」の両方が使います。すべての接続先に送ってよい内容だけを書いてください。接続先ごとに残す内容は、会話画面の「設定」にある「この会話のメモ」へ。");
                 orders=Field(3,"話し方の注文",Personality.OrdersLimit,92);
                 Tip(3,"会話で「もっと短く話して」のように頼むと、ここに自動で加わり、次からずっと守ります。1行に1つずつ、直したり消したりできます。");
                 extra=Field(3,"その他のこだわり",Personality.ExtraLimit,112);
@@ -144,12 +145,12 @@ namespace NagiDesk
                 var close=Btn("×",Close,"#444C70",Page,18);
                 close.ToolTip="閉じる（Esc）";AutomationProperties.SetName(close,"閉じる");
                 close.VerticalAlignment=VerticalAlignment.Center;Place(bar,close,Dock.Right);
-                var avatar=new Image{Source=Familiar.Portrait(host.DragonLook,true),Width=68,Height=68,Stretch=Stretch.Uniform};
+                var avatar=new Image{Source=Familiar.Portrait(host.Body,true),Width=68,Height=68,Stretch=Stretch.Uniform};
                 RenderOptions.SetBitmapScalingMode(avatar,BitmapScalingMode.HighQuality);
                 Pad(avatar,0,0,12,0);Place(bar,avatar,Dock.Left);
                 var heading=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
                 heading.Children.Add(Label(Title,21,Page,true));
-                var sub=Label("星雲の子と青晶の竜、どちらの姿でも共通です",12,Gold);
+                var sub=Label(host.Body==Look.Reo?"れおだけの設定です（共通の記憶は、たまと同じもの）":"星雲の子と青晶の竜、どちらの姿でも共通です",12,Gold);
                 Pad(sub,0,3,0,0);heading.Children.Add(sub);bar.Children.Add(heading);
                 var header=new Border{Child=bar,Padding=new Thickness(14,5,14,5),CornerRadius=new CornerRadius(16,16,0,0),
                     Background=new LinearGradientBrush(B(Ink).Color,B("#41486F").Color,8)};
@@ -178,7 +179,7 @@ namespace NagiDesk
                     Background=B("#F0EFF7"),CornerRadius=new CornerRadius(9),Margin=new Thickness(0,4,0,0)});
                 Action display=delegate{
                     int n=(int)slider.Value;
-                    var level=Personality.Traits[i][n-1];
+                    var level=host.Body.Traits[i][n-1];
                     state.Text=level.Name+"   "+n+" / 5";
                     reply.Text=level.Example;
                     slider.ToolTip=level.Direction;
@@ -225,7 +226,7 @@ namespace NagiDesk
                 notice.Foreground=B(error?"#943C30":Muted);notice.Text=text;
             }
             void ResetDraft(){
-                Fill(new Personality{Memories=memories.Text});
+                var first=host.Body.Settings();first.Memories=memories.Text;Fill(first);
                 Inform("共通の記憶を残して初期設定に戻しました。保存すると反映します。");
             }
             void SaveDraft(){

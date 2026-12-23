@@ -38,21 +38,22 @@ namespace NagiDesk
                 Render(canvas,400,384,Path.Combine(folder,"f"+i.ToString("000")+".png"),1.5);
             }
         }
-        public static void Details(string path,bool dragon=false)
+        public static void Details(string path,Look look)
         {
+            bool dragon=look==Look.Dragon;
             var canvas=new Grid{Background=new SolidColorBrush(Color.FromRgb(33,47,64))};
             var moods=new[]{"idle","speak","happy","thinkpose","spin","spin","spin","sleep"};
             for(int k=0;k<4;k++)canvas.ColumnDefinitions.Add(new ColumnDefinition());
             for(int k=0;k<2;k++)canvas.RowDefinitions.Add(new RowDefinition());
             for(int i=0;i<8;i++) {
                 var host=new Grid{ClipToBounds=true};
-                var pet=new Familiar(dragon);pet.Animate(.5,0,0,moods[i],i==1?.16:i==4?.39:i==5?.58:i==6?.91:1.08);
+                var pet=new Familiar(look);pet.Animate(.5,0,0,moods[i],i==1?.16:i==4?.39:i==5?.58:i==6?.91:1.08);
                 if(i<4)pet.RenderTransform=dragon?new MatrixTransform(3.15,0,0,3.15,-258,-50):new MatrixTransform(2.73,0,0,2.73,-130,-292);
                 host.Children.Add(pet);Grid.SetColumn(host,i%4);Grid.SetRow(host,i/4);canvas.Children.Add(host);
             }
             Render(canvas,1440,720,path,1);
         }
-        public static void Sheet(string path,bool dragon=false)
+        public static void Sheet(string path,Look look)
         {
             var canvas = new Grid { Background = new LinearGradientBrush(Color.FromRgb(44,51,78),Color.FromRgb(26,32,56),90) };
             string[] moods={"idle","happy","thinkpose","sleep"};
@@ -60,7 +61,7 @@ namespace NagiDesk
             for(int i=0;i<moods.Length;i++) {
                 canvas.ColumnDefinitions.Add(new ColumnDefinition());
                 var stack=new StackPanel {Margin=new Thickness(0,12,0,0)};
-                var r=new Familiar(dragon){Width=292,Height=292};
+                var r=new Familiar(look){Width=292,Height=292};
                 r.Animate(i==1?1.37:.5,0,0,moods[i],1.08);
                 stack.Children.Add(r);
                 var caption=Chat.Label(labels[i],15,"#F2DABC",true);

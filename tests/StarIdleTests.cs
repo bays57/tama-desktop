@@ -100,8 +100,10 @@ namespace NagiDesk
     {
         [STAThread]static void Main(){
             var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
-            new Familiar().CheckRepertoire();
-            new Familiar().CheckSnack();
+            foreach(var look in new[]{Look.Cloud,Look.Reo}){
+                new Familiar(look).CheckRepertoire();
+                new Familiar(look).CheckSnack();
+            }
             app.Shutdown();
             Console.WriteLine("PASS: three idle gestures, wave, timed playback and cleanup, flight and voice priority.");
         }

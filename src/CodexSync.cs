@@ -16,13 +16,13 @@ namespace NagiDesk
         const string DragonPrompt =
             "この会話では「たま」として話して。一人称は「僕」。今の姿は「青晶の竜」。青緑の鱗に金色の瞳と角、紫水晶色の翼。"+
             "胸元にはしずく形の水晶の首飾り。姿の話は会話に合うときだけ。僕らは"+Manner;
-        public static string PromptFor(bool dragon){return dragon?DragonPrompt:Prompt;}
-        public static string DraftUriFor(bool dragon){return "codex://new?prompt="+Uri.EscapeDataString(PromptFor(dragon));}
-        public static string DraftUri {get{return DraftUriFor(false);}}
-        public static bool OpenDraft(){return OpenDraft(false);}
-        public static bool OpenDraft(bool dragon){
+        public static string PromptFor(Look look){return look==Look.Reo?ReoVoice.CodexPrompt:look==Look.Dragon?DragonPrompt:Prompt;}
+        public static string DraftUriFor(Look look){return "codex://new?prompt="+Uri.EscapeDataString(PromptFor(look));}
+        public static string DraftUri {get{return DraftUriFor(Look.Cloud);}}
+        public static bool OpenDraft(){return OpenDraft(Look.Cloud);}
+        public static bool OpenDraft(Look look){
             try{
-                using(var p=Process.Start(new ProcessStartInfo(DraftUriFor(dragon)){UseShellExecute=true})){}
+                using(var p=Process.Start(new ProcessStartInfo(DraftUriFor(look)){UseShellExecute=true})){}
                 return true;
             }catch(System.ComponentModel.Win32Exception){return false;}
             catch(InvalidOperationException){return false;}

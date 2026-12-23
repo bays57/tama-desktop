@@ -15,7 +15,8 @@ namespace NagiDesk
             try{
                 Chat.TestPersonality();
                 Chat.TestPersonalityDialog();
-                Console.WriteLine("PASS: personality defaults, live changes, memory roles, save failure, restart, reset and damaged data.");
+                Chat.TestTwoPersonalities();
+                Console.WriteLine("PASS: personality defaults, live changes, memory roles, save failure, restart, reset, damaged data, Tama and Reo apart.");
                 return 0;
             }catch(Exception ex){Console.Error.WriteLine(ex);return 1;}
             finally{app.Shutdown();}
@@ -58,6 +59,17 @@ namespace NagiDesk
         }
         sealed partial class PersonalityDialog
         {
+            // The examples beside the sliders, at every step, and the first settings after a reset.
+            internal bool Shows(Personality.Level[][] traits){
+                bool same=true;
+                for(int i=0;i<sliders.Length;i++)for(int step=1;step<=5;step++){
+                    sliders[i].Value=step;same&=replies[i].Text==traits[i][step-1].Example;
+                }
+                reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                var first=host.Body.Settings();
+                return same&&sliders[0].Value==first.Cute&&sliders[1].Value==first.Empathy&&sliders[2].Value==first.Candor&&
+                    bond.Text==first.Bond&&examples.Text==first.Examples&&memories.Text==host.profile.Memories;
+            }
             internal void Exercise(int pass){
                 string[] before={replies[0].Text,replies[1].Text,replies[2].Text};
                 for(int i=0;i<sliders.Length;i++){
@@ -82,6 +94,66 @@ namespace NagiDesk
                 extra.Clear();
                 save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 CheckPersonality(!IsVisible,"save closes dialog");
+            }
+        }
+
+        internal static void TestTwoPersonalities(){
+            string id="test-two-"+Guid.NewGuid().ToString("N"),store=null,error;
+            Action<Action<Chat>> session=visit=>{
+                var host=new Chat(delegate{},null,id);
+                try{store=host.personalityKey;host.ProviderId=3;visit(host);}finally{host.Finish();}
+            };
+            string tama=null,reo=null;
+            try{
+                session(host=>{
+                    CheckPersonality(host.TrySavePersonality(new Personality{Cute=1,Extra="雨の日は鼻歌",Orders="返事は一文",Memories="夏の大三角"},out error),"たま");
+                    tama=host.persona;
+                    CheckPersonality(host.ApplyLook(Look.Reo)&&!host.personalityUnreadable&&host.profile.Cute==2&&host.profile.Empathy==2&&
+                        host.profile.Candor==5&&host.profile.Orders==""&&!host.persona.Contains("鼻歌"),"Reo starts with settings of its own");
+                    CheckPersonality(host.profile.Memories=="夏の大三角"&&host.ConversationMemo("").Contains("夏の大三角")&&
+                        Notebook.LoadPrivate(store+"-reo")=="","one memory, and nothing written yet");
+
+                    var panel=new PersonalityDialog(host,true);
+                    CheckPersonality(panel.Title=="れおの人格設定"&&panel.Shows(ReoVoice.Traits),"dialog of Reo");
+                    panel.Close();
+
+                    var next=ReoVoice.Settings();next.Candor=1;next.Extra="朝は機嫌が悪い";next.Memories="秋の散歩";
+                    CheckPersonality(host.TrySavePersonality(next,out error)&&host.persona.Contains("朝は機嫌が悪い")&&
+                        host.persona.Contains(ReoVoice.Traits[2][0].Direction)&&!host.persona.Contains("秋の散歩"),"れお");
+                    reo=host.persona;
+                    CheckPersonality(host.ApplyLook(Look.Cloud)&&host.persona==tama&&host.profile.Memories=="秋の散歩","Tama keeps the rest, and shares the memory");
+                    CheckPersonality(host.TrySavePersonality(host.profile.WithOrders("返事は二文"),out error)&&host.ApplyLook(Look.Reo)&&
+                        host.persona==reo,"Tama's orders are not for Reo");
+                });
+                session(host=>{
+                    CheckPersonality(host.Body==Look.Reo&&host.persona==reo&&host.profile.Memories=="秋の散歩","restart as Reo");
+                    // The shared part is written first, so a failure leaves both files as they were.
+                    string before=Notebook.LoadPrivate(store),own=Notebook.LoadPrivate(store+"-reo");
+                    string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NagiDesk","private-"+store+".bin");
+                    var next=ReoVoice.Settings();next.Memories="冬の星座";
+                    using(File.Open(path,FileMode.Open,FileAccess.Read,FileShare.None))
+                        CheckPersonality(!host.TrySavePersonality(next,out error)&&error.Length>0,"failed write reported");
+                    CheckPersonality(host.persona==reo&&Notebook.LoadPrivate(store)==before&&Notebook.LoadPrivate(store+"-reo")==own,"nothing half saved");
+                });
+                // Damaged settings of one do not reach the other.
+                Notebook.SavePrivate(store+"-reo","{broken");
+                session(host=>{
+                    CheckPersonality(host.personalityUnreadable&&host.profile.Candor==5&&host.profile.Memories=="秋の散歩","Reo falls back to the first settings");
+                    CheckPersonality(host.ApplyLook(Look.Cloud)&&!host.personalityUnreadable&&host.status.Text!=UnreadableNotice&&host.profile.Extra=="雨の日は鼻歌","Tama is fine");
+                    CheckPersonality(host.ApplyLook(Look.Reo)&&host.personalityUnreadable&&host.status.Text==UnreadableNotice&&
+                        Notebook.LoadPrivate(store+"-reo")=="{broken","explained after a change of speaker");
+                });
+                Notebook.SavePrivate(store,"{broken");
+                session(host=>{
+                    var next=ReoVoice.Settings();next.Extra="朝は機嫌が悪い";next.Memories="春の散歩";
+                    CheckPersonality(!host.TrySavePersonality(next,out error)&&error.Contains("共通の記憶")&&host.personalityUnreadable,"a memory that cannot be shared is not accepted");
+                    next.Memories="";
+                    CheckPersonality(host.TrySavePersonality(next,out error)&&Notebook.LoadPrivate(store)=="{broken","unreadable settings of Tama are kept");
+                });
+                session(host=>CheckPersonality(host.Body==Look.Reo&&!host.personalityUnreadable&&host.profile.Extra=="朝は機嫌が悪い","れお works without them"));
+            }finally{
+                Notebook.SavePrivate(id,"");
+                if(store!=null){Notebook.SavePrivate(store,"");Notebook.SavePrivate(store+"-reo","");}
             }
         }
 
@@ -119,7 +191,7 @@ namespace NagiDesk
                     foreach(var field in new[]{custom.Bond,custom.Likes,custom.Feelings,custom.Speech,custom.Examples,custom.Extra,custom.Orders})
                         CheckPersonality(host.persona.Contains(field),"edited text reaches the next prompt");
                     CheckPersonality(host.entry.Text=="下書き"&&host.History.Count==2&&host.History[1]=="返事","preserve draft and thread");
-                    CheckPersonality(host.ApplyLook(true),"switch appearance");
+                    CheckPersonality(host.ApplyLook(Look.Dragon),"switch appearance");
                     dragon=host.persona;
                     CheckPersonality(dragon.Contains("青晶の竜")&&!dragon.Contains("星雲の子")&&dragon.Contains(custom.Bond),"shared across looks");
                     host.TestPersonalityMemo(custom);
@@ -149,7 +221,7 @@ namespace NagiDesk
                     host.SetMode(1);
                     host.TestPersonalityMemo(custom);
                     string error;
-                    CheckPersonality(host.ApplyLook(false)&&host.TrySavePersonality(new Personality(),out error)&&
+                    CheckPersonality(host.ApplyLook(Look.Cloud)&&host.TrySavePersonality(new Personality(),out error)&&
                         host.persona==initial&&!host.ConversationMemo("個別メモ").Contains(custom.Memories),"reset in place");
                 });
                 session(host=>CheckPersonality(!host.personalityUnreadable&&host.persona==initial&&

@@ -22,9 +22,11 @@ namespace NagiDesk
                 desktop.CheckSnackMenu();
                 desktop.CheckWheel();
                 desktop.Close();
-                new Familiar(false).CheckStar();
-                new Familiar(false).CheckFlight();
-                new Familiar(false).CheckFixedFacing();
+                foreach(var look in new[]{Look.Cloud,Look.Reo}){
+                    new Familiar(look).CheckStar();
+                    new Familiar(look).CheckFlight();
+                    new Familiar(look).CheckFixedFacing();
+                }
                 Console.WriteLine("PASS: motion and idle clocks, hidden desktop position, hover/drag/menu/sleep/sync/dragon pauses, home, star gestures, rig and animated trim.");
                 return 0;
             }catch(Exception e){Console.Error.WriteLine(e);return 1;}
@@ -40,7 +42,7 @@ namespace NagiDesk
         // Isolated layout, no tray icon or input devices.
         internal Desktop(Chat host){
             layoutPath=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"tama-wheel-"+Guid.NewGuid().ToString("N")+".txt");
-            chat=host;actor=new Familiar(false);hint=new System.Windows.Controls.Border();
+            chat=host;actor=new Familiar();hint=new System.Windows.Controls.Border();
             Width=180;Height=214;Left=0;Top=0;
             var work=WorkArea(PetScreen());
             Left=work.Right-Width-13;Top=work.Bottom-Height-13;
@@ -82,9 +84,12 @@ namespace NagiDesk
             check(Eating,"normal answer ending does not drop the snack");
             Motion("wave");
             check(!Eating&&Mood=="wave","explicit replacement");
-            Motion("idle");chat.ApplyLook(true);Motion("snack");
+            Motion("idle");chat.ApplyLook(Look.Dragon);Motion("snack");
             check(!Eating&&SnackOffer()==null,"no star cookie for dragon");
-            chat.ApplyLook(false);
+            chat.ApplyLook(Look.Reo);Motion("snack");
+            check(Eating&&SnackOffer()!=null&&!SnackOffer().IsEnabled,"Reo eats too");
+            Motion("wave");Motion("idle");
+            chat.ApplyLook(Look.Cloud);
             Console.WriteLine("PASS: right-click feeding, live voice priority, no repeated start, sleep, travel and expiry.");
         }
         internal void CheckWheel(){
@@ -169,7 +174,7 @@ namespace NagiDesk
             menuOpen=true;CheckHoverPause(far,"menu");menuOpen=false;
             mood="sleep";CheckHoverPause(far,"sleep");mood="idle";
             chat.Sync.Preview();CheckHoverPause(far,"sync");chat.StopLink();
-            chat.ApplyLook(true);CheckHoverPause(far,"dragon");chat.ApplyLook(false);
+            chat.ApplyLook(Look.Dragon);CheckHoverPause(far,"dragon");chat.ApplyLook(Look.Cloud);
             check(saveAt==0&&homeX==1&&homeY==1,"movement wrote layout");
             chat.ApplyRoam(RoamMode.Stay,false);CheckHoverPause(far,"stop");
             check(chat.ApplyRoam(RoamMode.Free,true),"free mode");
