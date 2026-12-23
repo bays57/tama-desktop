@@ -133,9 +133,12 @@ namespace NagiDesk
             if(op!=null){suggesting=null;op.Cancel();RefreshSharing();}
         }
 
+        // Without a call, sharing stops when this window goes away.
+        bool KeepSharing{get{return handsFree||OnScreen;}}
+
         bool CanSuggest()
         {
-            return watch!=null&&IsVisible&&IsEnabled&&!closing&&!LiveMode&&!DemoMode&&
+            return watch!=null&&KeepSharing&&IsEnabled&&!closing&&!LiveMode&&!DemoMode&&
                 pending==null&&!playing&&!talking&&current==null&&entry.Text.Length==0&&attachment==null&&
                 History.Count%2==0&&(inCall?micReady:!handsFree&&!listening);
         }
@@ -145,7 +148,7 @@ namespace NagiDesk
             var active=watch;
             if(active==null)return;
             try{
-                if(!active.Active||!IsVisible||WindowState==WindowState.Minimized){
+                if(!active.Active||!KeepSharing){
                     LoseSharing("共有を終了しました。続けるにはゲームを選び直してください。");return;
                 }
                 RefreshSharing();
@@ -194,7 +197,7 @@ namespace NagiDesk
             GameFrame frame=null;
             // A black or minimized game must not leave a caller without an answer.
             try{frame=await active.Latest();}catch{if(delta==null)throw;}
-            return await active.Ask(frame,message,history,false,()=>active==watch&&IsVisible&&!closing,token,delta);
+            return await active.Ask(frame,message,history,false,()=>active==watch&&KeepSharing&&!closing,token,delta);
         }
 
         Task<string> ReplyToGame(GameShot shot,CancellationToken token)
