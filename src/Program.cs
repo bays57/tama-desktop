@@ -18,8 +18,10 @@ namespace NagiDesk {
                 if(args.Length==2&&args[0]=="--smooth-motion"){StarPreview.Film(args[1],60);return 0;}
                 if(args.Length==2&&args[0]=="--star-motion"){StarPreview.Film(args[1]);return 0;}
                 if(args.Length==2&&args[0]=="--star-poses"){StarPreview.Poses(args[1]);return 0;}
-                if(args.Length==2 && args[0]=="--dragon-detail"){Preview.Details(args[1],true);return 0;}
-                if(args.Length==2 && args[0]=="--dragon-sheet"){Preview.Sheet(args[1],true);return 0;}
+                if(args.Length==2 && args[0]=="--dragon-detail"){Preview.Details(args[1],Look.Dragon);return 0;}
+                if(args.Length==2 && args[0]=="--dragon-sheet"){Preview.Sheet(args[1],Look.Dragon);return 0;}
+                if(args.Length==2&&args[0]=="--reo-detail"){Preview.Details(args[1],Look.Reo);return 0;}
+                if(args.Length==2&&args[0]=="--reo-sheet"){Preview.Sheet(args[1],Look.Reo);return 0;}
                 if(args.Length==2&&args[0]=="--personality-panel"){
                     var example=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
                     // Never include a personal profile or memories in a documentation image.
@@ -33,8 +35,8 @@ namespace NagiDesk {
                     looks.Finish();example.Shutdown();return 0;
                 }
                 if(args.Length==2 && args[0]=="--frames"){Preview.Frames(args[1]);return 0;}
-                if(args.Length==2 && args[0]=="--detail"){Preview.Details(args[1]);return 0;}
-                if(args.Length==2 && args[0]=="--sheet"){Preview.Sheet(args[1]);return 0;}
+                if(args.Length==2 && args[0]=="--detail"){Preview.Details(args[1],Look.Cloud);return 0;}
+                if(args.Length==2 && args[0]=="--sheet"){Preview.Sheet(args[1],Look.Cloud);return 0;}
                 if(args.Length==1 && args[0]=="--icon"){AppIcon.Save("src/Tama.ico");return 0;}
                 if(args.Length==2 && (args[0]=="--panel"||args[0]=="--game-panel"||args[0]=="--voice-panel"||args[0]=="--sync-panel"||args[0]=="--direct-panel"||args[0]=="--styles-panel"||args[0]=="--direct-styles-panel")){
                     var practice=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};

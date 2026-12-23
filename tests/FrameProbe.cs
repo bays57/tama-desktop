@@ -39,7 +39,7 @@ namespace NagiDesk
         readonly List<double> moving=new List<double>(),gesture=new List<double>();
         double measureStart,firstLeft,lastLeft;
         internal Desktop(Chat host){
-            chat=host;actor=new Familiar(false);hint=new Border{Visibility=Visibility.Hidden};
+            chat=host;actor=new Familiar();hint=new Border{Visibility=Visibility.Hidden};
             WindowStyle=WindowStyle.None;AllowsTransparency=true;ShowInTaskbar=false;
             ShowActivated=false;IsHitTestVisible=false;ResizeMode=ResizeMode.NoResize;
             Opacity=.005;Background=Brushes.Transparent;WindowStartupLocation=WindowStartupLocation.Manual;

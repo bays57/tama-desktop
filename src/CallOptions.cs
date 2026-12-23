@@ -12,7 +12,7 @@ namespace NagiDesk
         bool speakerMode,masculine;
         void LiveIntro()
         {
-            Message("もしもし。僕が話してる途中でも、思いついたらそのまま話しかけてね。",false);
+            Message(Body.OnPhone,false);
             var note=Label(DirectMode?"「通話開始」を押すと、Codex と直接話せます。履歴とメモは、文字の会話とは別です。":
                 "「通話開始」を押すと、GPT-Live と直接話せます。履歴とメモは、文字の会話とは別です。",12,Muted);
             Pad(note,3,0,4,8);lines.Children.Add(note);
@@ -44,7 +44,7 @@ namespace NagiDesk
                 Child=new ScrollViewer{Content=view,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled}};
             var heading=new DockPanel();
             var cancel=Btn("×",win.Close,Ink,Page,17);cancel.IsCancel=true;Place(heading,cancel,Dock.Right);
-            var icon=new Image{Source=Familiar.Portrait(DragonLook),Width=44,Height=44,Stretch=Stretch.Uniform};
+            var icon=new Image{Source=Familiar.Portrait(Body),Width=44,Height=44,Stretch=Stretch.Uniform};
             RenderOptions.SetBitmapScalingMode(icon,BitmapScalingMode.HighQuality);Pad(icon,0,0,11,0);Place(heading,icon,Dock.Left);
             heading.Children.Add(Label("声で話す　·　"+Mode,16,Page,true));
             var top=new Border{Background=B(Ink),Padding=new Thickness(16,10,12,10),CornerRadius=new CornerRadius(15,15,0,0),Child=heading};
@@ -127,7 +127,7 @@ namespace NagiDesk
         {
             string end="\n終えるときは「ストップ」と話すか、Esc を押します。";
             if(way==4)return "マイクの音声と、通話用のメモ・直近6往復を OpenAI に送ります。30 分で 1.50 米ドルです。イヤホンをおすすめします。"+end+CallLimit;
-            if(way==5)return "マイクの音声と、たまの設定、通話用のメモ・直近6往復を OpenAI に送ります。"+end+CallLimit;
+            if(way==5)return "マイクの音声と、"+Body.Who+"の設定、通話用のメモ・直近6往復を OpenAI に送ります。"+end+CallLimit;
             string text=(LocalCalls?"声はこの PC で文字にします。":"一言ずつ聞き取って文字にします。")+
                 (written==0?"外部には送りません。":"その文とメモ・直近6往復を "+(written==3?"OpenAI に送り、Codex の利用枠を使います。":
                     (written==1?"OpenAI":"Anthropic")+" に送り、送信ごとに API 料金がかかります。"));

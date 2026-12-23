@@ -4,7 +4,7 @@ using System.Web.Script.Serialization;
 
 namespace NagiDesk
 {
-    // One profile for both appearances. Only Memories is user-level context.
+    // One profile for each character, whatever the body. Only Memories is user-level context, and the characters share it.
     internal sealed class Personality
     {
         public int Cute {get;set;}
@@ -84,11 +84,11 @@ namespace NagiDesk
             Validate();
             return new JavaScriptSerializer().Serialize(this);
         }
-        internal static Personality Load(string key,out bool unreadable){
+        internal static Personality Load(string key,Look look,out bool unreadable){
             unreadable=false;
             try{
                 string data=Notebook.LoadPrivate(key);
-                if(data.Length==0)return new Personality();
+                if(data.Length==0)return look.Settings();
                 var p=new JavaScriptSerializer{MaxJsonLength=32768,RecursionLimit=4}.Deserialize<Personality>(data);
                 if(p!=null){p.Validate();return p;}
             }catch(ArgumentException){}
@@ -96,13 +96,14 @@ namespace NagiDesk
             catch(FormatException){}
             catch(OverflowException){}
             unreadable=true;
-            return new Personality();
+            return look.Settings();
         }
         static void Append(StringBuilder text,string label,string value){
             if(!String.IsNullOrWhiteSpace(value))text.Append("\n").Append(label).Append("　").Append(value.Trim());
         }
-        internal string Compose(string original,bool dragon){
-            var text=new StringBuilder(Chat.PersonaFor(original,dragon).TrimEnd());
+        internal string Compose(string original,Look look){
+            var traits=look.Traits;
+            var text=new StringBuilder(Chat.PersonaFor(original,look).TrimEnd());
             text.Append("\n\n次の人格設定を優先し、言葉選びや反応に自然に反映する。");
             Append(text,"関係と呼び方",Bond);
             Append(text,"好き嫌い",Likes);
@@ -110,9 +111,9 @@ namespace NagiDesk
             Append(text,"話し方",Speech);
             Append(text,"会話例（雰囲気の参考。実際の記憶にはせず、繰り返さない）",Examples);
             Append(text,"その他のこだわり",Extra);
-            Append(text,"かわいらしさ",Traits[0][Cute-1].Direction);
-            Append(text,"寄り添い方",Traits[1][Empathy-1].Direction);
-            Append(text,"意見の伝え方",Traits[2][Candor-1].Direction);
+            Append(text,"かわいらしさ",traits[0][Cute-1].Direction);
+            Append(text,"寄り添い方",traits[1][Empathy-1].Direction);
+            Append(text,"意見の伝え方",traits[2][Candor-1].Direction);
             // Last, because hints about length or manner are still added after the persona.
             var orders=StyleOrders.Split(Orders);
             if(orders.Length>0)Append(text,"話し方の注文","会話の中で本人に頼まれたこと。ほかの設定や、このあとの話し方の指示と食い違うときも、こちらを優先して毎回守る。\n・"+
@@ -126,6 +127,24 @@ namespace NagiDesk
         readonly string personalityKey;
         Personality profile;
         bool personalityUnreadable;
+        const string UnreadableNotice="人格設定を読み込めなかったため、初期設定で話します。";
+
+        string ProfileKey(Look look){return personalityKey+(look==Look.Reo?"-reo":"");}
+        // 「共通の記憶」 is about the user, so there is one for both. It is kept with たま's settings.
+        void LoadPersonality(Look look){
+            profile=Personality.Load(ProfileKey(look),look,out personalityUnreadable);
+            if(look!=Look.Reo)return;
+            bool lost;
+            var tama=Personality.Load(personalityKey,Look.Cloud,out lost);
+            if(!lost)profile.Memories=tama.Memories;
+        }
+        void ShareMemories(string memories){
+            if(memories==profile.Memories)return;
+            bool lost;
+            var tama=Personality.Load(personalityKey,Look.Cloud,out lost);
+            if(lost)throw new InvalidOperationException("たまの人格設定を読み込めないため、共通の記憶は変えられません。たまの姿に戻して人格設定を保存し直すと、また変えられます。");
+            tama.Memories=memories;Notebook.SavePrivate(personalityKey,tama.Serialize());
+        }
 
         string ConversationMemo(string memo){
             if(String.IsNullOrWhiteSpace(profile.Memories))return memo;
@@ -135,8 +154,9 @@ namespace NagiDesk
         bool TrySavePersonality(Personality next,out string error){
             try{
                 string data=next.Serialize();
-                string updated=next.Compose(originalPersona,DragonLook);
-                Notebook.SavePrivate(personalityKey,data);
+                string updated=next.Compose(originalPersona,Body);
+                if(Body==Look.Reo)ShareMemories(next.Memories);
+                Notebook.SavePrivate(ProfileKey(Body),data);
                 profile=next;persona=updated;personalityUnreadable=false;
                 error="";return true;
             }catch(InvalidOperationException e){error=e.Message;return false;}

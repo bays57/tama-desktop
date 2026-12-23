@@ -19,7 +19,7 @@ namespace NagiDesk
             chatMode.IsEnabled=gameMode.IsEnabled=provider.IsEnabled=key.IsEnabled=keep.IsEnabled=editable;
             chip.IsEnabled=editable;attach.IsEnabled=editable&&!LiveMode;
             entry.IsReadOnly=busy||handsFree||LiveMode;
-            placeholder.Text=handsFree||LiveMode?"通話中の字幕がここに出ます":watch!=null?"今の場面について聞く…":"たまと話す…";
+            placeholder.Text=handsFree||LiveMode?"通話中の字幕がここに出ます":watch!=null?"今の場面について聞く…":Body.Who+"と話す…";
             mike.IsEnabled=!LiveMode&&!handsFree&&!busy;
             if(playing||listening)Mark(mike,StopIcon,listening?"聞き取りを止める":"読み上げを止める");
             else Mark(mike,MikeIcon,"声で入力する");
@@ -131,7 +131,7 @@ namespace NagiDesk
                 if(session!=id||!handsFree||closing||!listening)return;
                 listening=false;
                 string s=(input??"").Trim();
-                if(Regex.IsMatch(s,@"^((?:タマ|たま|玉|多摩|(?i:tama))ー?[、, ]*)?(ストップ|停止|会話(を)?終了|終わり|おしまい|ここまで|おやすみ(なさい)?)[。！!、\s]*$")){
+                if(Regex.IsMatch(s,"^("+Look.Called+@"[、, ]*)?(ストップ|停止|会話(を)?終了|終わり|おしまい|ここまで|おやすみ(なさい)?)[。！!、\s]*$")){
                     Pause();SetStatus("音声会話を終了しました。");if(s.Contains("おやすみ"))move("sleep");return;
                 }
                 if(s.Length==0||s.Length>entry.MaxLength){VoiceError("聞き取った文の長さを確認してください。");return;}
@@ -173,7 +173,7 @@ namespace NagiDesk
             CancelSuggestion();
             if(!handsFree)StopAudio();
             var op=new CancellationTokenSource();pending=op;
-            Controls();SetStatus("たまが考えています…　·　Esc で中止");move("think");
+            Controls();SetStatus(Body.Who+"が考えています…　·　Esc で中止");move("think");
             try{
                 // Start eating when offered, even if the answer takes longer.
                 // Its own clock lets us release the thinking/speaking state normally.
@@ -181,14 +181,14 @@ namespace NagiDesk
                 if(request=="snack")move(request);
                 if(!handsFree&&aloud)PrepareSpeech();
                 var a=attachment;
-                var hist=History.ToArray();string result;
-                if(DemoMode){await Task.Delay(260,op.Token);result=Demo.Reply(Mode,hist,msg,a==null?null:a.Name,a==null?null:a.Data,DragonLook);}
+                var hist=Body.Recall(History);string result;
+                if(DemoMode){await Task.Delay(260,op.Token);result=Demo.Reply(Mode,hist,msg,a==null?null:a.Name,a==null?null:a.Data,Body);}
                 else if(watch!=null)result=await ConsultGame(msg,hist,op.Token);
-                else result=await AttachedReply(persona+ExpressionHint+(handsFree?SpokenHint:""),hist,msg,a,op.Token);
+                else result=await AttachedReply(Role+ExpressionHint+(handsFree?SpokenHint:""),hist,msg,a,op.Token);
                 if(pending!=op||closing)return;
                 string feeling=TakeExpression(ref result);
                 if(String.IsNullOrWhiteSpace(result))throw new InvalidOperationException("返事を受け取れませんでした。もう一度お試しください。");
-                History.Add(msg+(watch!=null?"\n［ゲーム画面］":a==null?"":"\n添付　"+a.Name));History.Add(result);
+                History.Add(msg+(watch!=null?"\n［ゲーム画面］":a==null?"":"\n添付　"+a.Name));History.Add(Body.Sign(result));
                 if(History.Count>TalkLog.Lines)History.RemoveRange(0,2);
                 SaveTalk();RemoveAttachment();entry.Clear();RenderHistory();SetStatus();
                 ListenForOrder(hist.Length>0?hist[hist.Length-1]:"",msg);

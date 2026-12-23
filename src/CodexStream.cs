@@ -18,10 +18,11 @@ namespace NagiDesk {
             "--disable hooks --disable plugins --disable apps --disable computer_use --disable browser_use "+
             "--disable in_app_browser --disable multi_agent --disable view_image --disable image_generation "+
             "--disable memories --disable skill_mcp_dependency_install";
-        const string Direction="これはたまの音声専用の会話です。外部操作、検索、ツール呼び出し、ファイル閲覧は禁止。相手への返事だけを自然な日本語で返してください。";
+        const string Direction="の音声専用の会話です。外部操作、検索、ツール呼び出し、ファイル閲覧は禁止。相手への返事だけを自然な日本語で返してください。";
         const string Failed="Codex の通話に接続できませんでした。ログイン状態と利用枠を確認してください。";
         // Set once this Codex turns down a thread without its usual instructions and tools.
         static volatile bool ordinary;
+        readonly string direction;
         readonly string folder=Path.Combine(Path.GetTempPath(),"NagiTalk-"+Guid.NewGuid().ToString("N"));
         readonly JavaScriptSerializer json=Json();
         readonly Dictionary<int,TaskCompletionSource<Map>> calls=new Dictionary<int,TaskCompletionSource<Map>>();
@@ -48,7 +49,8 @@ namespace NagiDesk {
             public Refused(string reason){Reason=reason;}
         }
 
-        public CodexStream(){
+        public CodexStream(string who="たま"){
+            direction="これは"+who+Direction;
             warm=Task.Run((Func<Task<bool>>)Connect);
             warm.ContinueWith(t=>{var ignored=t.Exception;},TaskContinuationOptions.OnlyOnFaulted);
         }
@@ -188,11 +190,11 @@ namespace NagiDesk {
                     ready=await Call("thread/start",new {model="gpt-6.3-astra",cwd=folder,ephemeral=true,
                         approvalPolicy="never",sandbox="read-only",isolatedDynamicTools=true,
                         dynamicTools=new object[0],environments=new object[0],
-                        baseInstructions="No tools or tasks.",developerInstructions=Direction});
+                        baseInstructions="No tools or tasks.",developerInstructions=direction});
                 }catch(Refused){ordinary=true;}
             }
             if(ready==null)ready=await Call("thread/start",new {model="gpt-6.3-astra",cwd=folder,ephemeral=true,
-                approvalPolicy="never",sandbox="read-only",developerInstructions=Direction});
+                approvalPolicy="never",sandbox="read-only",developerInstructions=direction});
             string id=Str(Sub(ready,"thread"),"id");
             if(String.IsNullOrEmpty(id))throw new IOException();
             return id;

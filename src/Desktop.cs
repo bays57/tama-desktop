@@ -57,9 +57,9 @@ namespace NagiDesk
             ToolTipService.SetInitialShowDelay(pet,1500);
             chat=new Chat(Motion);
             chat.Remember();
-            if(selectStar)chat.ApplyLook(false);
+            if(selectStar)chat.ApplyLook(Look.Cloud);
             chat.RoamChanged+=SetRoam;
-            actor=new Familiar(chat.DragonLook);
+            actor=new Familiar(chat.Body);
             chat.LookChanged+=ChangeAppearance;
             chatSize=new Size(chat.Width,chat.Height);
             // Route pointer events through the pet instead of ray-casting the animated mesh.
@@ -114,10 +114,10 @@ namespace NagiDesk
         }
         internal void ShowPersonality(){OpenChat();chat.OpenPersonality();}
         internal void ShowLooks(){OpenChat();chat.OpenLooks();}
-        void ChangeAppearance(bool dragon){
+        void ChangeAppearance(Look look){
             snackAt=-1;
             planner.Reset(1);
-            var next=new Familiar(dragon){IsHitTestVisible=false};
+            var next=new Familiar(look){IsHitTestVisible=false};
             if(mirrored)next.Mirror();
             pet.Children.Remove(actor);actor=next;pet.Children.Add(next);
             if(mood=="idle")Motion("nod");
@@ -126,7 +126,7 @@ namespace NagiDesk
         Forms.ContextMenuStrip TrayMenu()
         {
             var menu=new Forms.ContextMenuStrip();
-            menu.Items.Add("たまを呼び戻す",null,delegate{Recall();});
+            var recall=menu.Items.Add(chat.Body.Who+"を呼び戻す",null,delegate{Recall();});
             menu.Items.Add("会話を開く",null,delegate{RecallChat();});
             var settings=new Forms.ToolStripMenuItem("設定");menu.Items.Add(settings);
             var character=settings.DropDownItems.Add("人格設定…",null,delegate{ShowPersonality();});
@@ -139,6 +139,7 @@ namespace NagiDesk
             menu.Items.Add("トレイにしまう",null,delegate{Park();});
             menu.Items.Add("終了",null,delegate{Quit();});
             menu.Opening+=delegate{
+                recall.Text=chat.Body.Who+"を呼び戻す";
                 character.Enabled=chat.CanEditPersonality;roam.Enabled=chat.ReadyToMove;
                 stop.Visible=Roams;unlink.Visible=chat.Sync.Active;
                 menuOpen=true;
@@ -150,7 +151,7 @@ namespace NagiDesk
         ContextMenu PetMenu()
         {
             var menu=Menus.Create();
-            menu.Items.Add(Menus.Item(ChatOpen?"会話を閉じる":"たまと話す",ToggleChat));
+            menu.Items.Add(Menus.Item(ChatOpen?"会話を閉じる":chat.Body.Who+"と話す",ToggleChat));
             if(!chat.DragonLook)menu.Items.Add(Menus.Item("おやつをあげる",delegate{Motion("snack");},!Eating));
             menu.Items.Add(ActMenu());
             menu.Items.Add(Menus.Item(mood=="sleep"?"起こす":"おやすみ",delegate{bool waking=mood=="sleep";chat.StopLink();CloseChat();Motion(waking?"nod":"sleep");}));

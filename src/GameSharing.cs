@@ -68,7 +68,7 @@ namespace NagiDesk
         {
             if(watch!=null){EndSharing("画面共有を終了しました。");return;}
             if(!CanShare)return;
-            if(DemoMode){SetStatus("画面を見るには、上の「たま」の下にある接続先で、Codex か API を選んでください。");return;}
+            if(DemoMode){SetStatus("画面を見るには、上の「"+Body.Who+"」の下にある接続先で、Codex か API を選んでください。");return;}
             if(attachment!=null){SetStatus("添付を送るか外してから、ゲームを選んでください。");return;}
             if(!Ready())return;
             if(!inCall){StopAudio();StopLink();}
@@ -93,9 +93,8 @@ namespace NagiDesk
         {
             EndSharing(notice,warn);
             if(!inCall||talking)return;
-            const string said="画面の共有が止まったよ。続けるなら、ゲームを選び直してね。";
-            if(current==null){Interject(said,null);return;}
-            current.Queue.Enqueue(said);SpeakNext(current);
+            if(current==null){Interject(Body.Unshared,null);return;}
+            current.Queue.Enqueue(Body.Unshared);SpeakNext(current);
         }
 
         void BeginWatching(GameWindow window,bool coach,int seconds)
@@ -155,7 +154,7 @@ namespace NagiDesk
                 using(var op=new CancellationTokenSource()){
                     suggesting=op;
                     try{
-                        string result=await active.Ask(frame,"この場面で、新しく試せる工夫があれば一つだけ。",History.ToArray(),
+                        string result=await active.Ask(frame,"この場面で、新しく試せる工夫があれば一つだけ。",Body.Recall(History),
                             true,CanSuggest,op.Token);
                         if(active!=watch||suggesting!=op||!CanSuggest()||String.IsNullOrWhiteSpace(result))return;
                         if(!active.Foreground()&&!IsActive)return;
@@ -163,13 +162,15 @@ namespace NagiDesk
                         string action=TakeExpression(ref result);
                         if(result.Length==0||result.StartsWith(GameShot.Skip,StringComparison.OrdinalIgnoreCase))return;
                         int count=History.Count;
+                        result=Body.Sign(result);
                         if(count>=2&&History[count-1]==result)return;
                         History.Add(GameShot.Marker+" "+frame.Utc.ToLocalTime().ToString("HH:mm:ss"));
                         History.Add(result);
                         if(History.Count>TalkLog.Lines)History.RemoveRange(0,2);
                         SaveTalk();RenderHistory();
-                        if(inCall)Interject(result,action);
-                        else if(aloud)ReadReply(result,action);
+                        string said=Look.Words(History,History.Count-1);
+                        if(inCall)Interject(said,action);
+                        else if(aloud)ReadReply(said,action);
                         else move(action??"chat");
                     }catch(Exception){
                         if(!op.IsCancellationRequested)throw;
@@ -199,9 +200,10 @@ namespace NagiDesk
 
         Task<string> ReplyToGame(GameShot shot,CancellationToken token)
         {
-            if(!inCall)return AttachedReply(persona+shot.Hint+ExpressionHint+(handsFree?SpokenHint:""),
+            string hint=shot.Hint.Replace(GameShot.Marker,Body.Heading);
+            if(!inCall)return AttachedReply(Role+hint+ExpressionHint+(handsFree?SpokenHint:""),
                 shot.History,shot.Message,shot.Picture,token);
-            return SpokenReply(persona+shot.Hint+(shot.Delta!=null&&shot.Picture!=null?TogetherHint:"")+SpeechStyle,
+            return SpokenReply(Role+hint+(shot.Delta!=null&&shot.Picture!=null?TogetherHint:"")+SpeechStyle,
                 shot.History,shot.Message,shot.Picture,shot.Delta??delegate{},token);
         }
 
@@ -213,15 +215,15 @@ namespace NagiDesk
             string memo=ConversationMemo(Notebook.Read(ProviderId,mode));
             if(!UseCodex)return Brain.StreamAsync(ModelFor(ProviderId),key.Password,role,Mode,
                 history,message,name,item==null?null:item.Data,token,memo,delta);
-            if(speechConnection==null||speechConnection.Closed)speechConnection=new CodexStream();
-            return speechConnection.Reply(CodexChat.Compose(role,Mode,history,message,name,null,memo),item,delta,token);
+            if(speechConnection==null||speechConnection.Closed)speechConnection=new CodexStream(Body.Who);
+            return speechConnection.Reply(CodexChat.Compose(role,Mode,history,message,name,null,memo,Body.Who),item,delta,token);
         }
 
         Task<string> AttachedReply(string role,string[] history,string message,Attachment item,CancellationToken token)
         {
             string name=item==null?null:item.Name,data=item==null?null:item.Data;
             string memo=ConversationMemo(Notebook.Read(ProviderId,mode));
-            return UseCodex?CodexChat.ReplyAsync(role,Mode,history,message,name,data,memo,token):
+            return UseCodex?CodexChat.ReplyAsync(role,Mode,history,message,name,data,memo,token,Body.Who):
                 Brain.ReplyAsync(ModelFor(ProviderId),key.Password,role,Mode,history,message,name,data,token,memo);
         }
     }

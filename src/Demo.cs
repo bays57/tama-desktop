@@ -6,7 +6,7 @@ namespace NagiDesk
 {
     internal static class Demo
     {
-        private static bool Has(string text, params string[] words)
+        internal static bool Has(string text, params string[] words)
         {
             foreach (string word in words)
                 if (text.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0) return true;
@@ -14,7 +14,7 @@ namespace NagiDesk
         }
 
         // Prefer a line the user has not seen, then the least recently used one.
-        private static string Pick(string[] history, params string[] lines)
+        internal static string Pick(string[] history, params string[] lines)
         {
             int oldest = history.Length;
             string choice = lines[0];
@@ -32,10 +32,10 @@ namespace NagiDesk
             @"エラー|例外|失敗|\b(?:error\d*|fatal|failed|traceback|\w*exception)\b",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-        private static string Inspect(string[] history, string name, string text)
+        // The number of lines, and the first one that mentions an error, or zero.
+        internal static void Scan(string text, out int count, out int first)
         {
-            string label = String.IsNullOrWhiteSpace(name) ? "添付" : "「" + name + "」";
-            int count = 0, first = 0;
+            count = first = 0;
             using (StringReader input = new StringReader(text ?? ""))
             {
                 string line;
@@ -45,6 +45,13 @@ namespace NagiDesk
                     if (first == 0 && ErrorHint.IsMatch(line)) first = count;
                 }
             }
+        }
+
+        private static string Inspect(string[] history, string name, string text)
+        {
+            string label = String.IsNullOrWhiteSpace(name) ? "添付" : "「" + name + "」";
+            int count, first;
+            Scan(text, out count, out first);
             if (count == 0) return label + "のテキストは空みたい。";
             string size = label + "は" + count + "行だよ。";
             if (first > 0) return Pick(history,
@@ -151,13 +158,14 @@ namespace NagiDesk
 
         public static string Reply(string mode, string[] history, string message, string fileName, string attachment)
         {
-            return Reply(mode, history, message, fileName, attachment, false);
+            return Reply(mode, history, message, fileName, attachment, Look.Cloud);
         }
 
-        public static string Reply(string mode, string[] history, string message, string fileName, string attachment, bool dragon)
+        public static string Reply(string mode, string[] history, string message, string fileName, string attachment, Look look)
         {
             history = history ?? new string[0];
             string m = (message ?? "").Trim();
+            if (look == Look.Reo) return ReoVoice.Demonstrate(mode, history, m, fileName, attachment);
             bool game = mode == "ゲーム制作";
             if (!String.IsNullOrEmpty(fileName) || !String.IsNullOrEmpty(attachment))
                 return Inspect(history, fileName, attachment);
@@ -195,7 +203,7 @@ namespace NagiDesk
             if ((tired || Has(m, "つらい", "辛い日", "愚痴")) && !Has(m, "おやすみ"))
                 return Pick(history, "おつかれさま。僕、隣でちっちゃく丸まってるね。一緒にぼーっとしよ。",
                     "うん。今日は聞く係にするね。まとまってなくてもいいよ。", "そっか。話す元気が出るまで、ここにいるよ。");
-            string character = CharacterReply(history, m, dragon);
+            string character = CharacterReply(history, m, look == Look.Dragon);
             if (character != null) return character;
             if (Has(m, "魔法", "まほう")) return Pick(history, "今ほしいのは、布団のぬくもりをポケットにしまえる魔法。", "星をひとつ、天井に浮かべてみたいな。寝る前に眺める用。");
             if (Has(m, "ありがとう", "ありがと")) return Pick(history, "どういたしまして。", "へへ、いつでも。");

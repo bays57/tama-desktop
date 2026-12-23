@@ -93,7 +93,7 @@ namespace NagiDesk
             stage.RenderTransform=camera;
             var travel=new TranslateTransform();
             var holder=new Grid{Width=S,Height=S,RenderTransform=travel};
-            var actor=new Familiar(false){Width=S,Height=S};
+            var actor=new Familiar{Width=S,Height=S};
             holder.Children.Add(actor);stage.Children.Add(holder);
             var route=new RoamPlanner(541);
             var work=new Rect(173,6,W-185,H-12);

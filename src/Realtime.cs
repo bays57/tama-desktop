@@ -277,7 +277,7 @@ namespace NagiDesk
         readonly Line user=new Line(),assistant=new Line();
         long lastUser;
         bool stop;
-        static readonly Regex StopPhrase=new Regex(@"^\s*(?:(?:タマ|たま|玉|多摩|(?i:tama))ー?[、, ]*)?(?:ストップ|停止|(?:通話|会話)(?:を)?終了(?:して)?|おやすみ(?:なさい)?)[。！!、\s]*$");
+        static readonly Regex StopPhrase=new Regex(@"^\s*(?:"+Look.Called+@"[、, ]*)?(?:ストップ|停止|(?:通話|会話)(?:を)?終了(?:して)?|おやすみ(?:なさい)?)[。！!、\s]*$");
         internal LiveCaptions(Action<string,string> update){this.update=update;}
         void Finish(Line line)
         {

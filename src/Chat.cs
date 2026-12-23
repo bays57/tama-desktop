@@ -229,7 +229,7 @@ namespace NagiDesk
         readonly TextBox entry=new TextBox();
         readonly ComboBox provider=new ComboBox();
         readonly Image appIcon=new Image{Source=AppIcon.Picture,Width=44,Height=44,Stretch=Stretch.Uniform};
-        readonly TextBlock placeholder;
+        readonly TextBlock placeholder,nameplate=Label("",18,Page,true);
         readonly ProgressBar meter=new ProgressBar{Minimum=0,Maximum=1,Height=4,Margin=new Thickness(20,0,20,8),
             Foreground=B("#656CB3"),Background=B("#E3E0ED"),BorderThickness=new Thickness(0),Visibility=Visibility.Collapsed};
         readonly TextBlock status=Label("",12,Muted);
@@ -278,11 +278,10 @@ namespace NagiDesk
             WalkMode=ReadRoam(roamKey);
             for(int i=0;i<threads.Length;i++)threads[i]=new List<string>();
             move=motion;voice=audio??new Voice(Dispatcher);aloud=LoadAloud(AloudKey);
-            using(var reader=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("NagiPersona"),Encoding.UTF8))originalPersona=reader.ReadToEnd();
+            originalPersona=Text("NagiPersona");
             personalityKey=lookKey==LookKey?"personality-v1":lookKey+"-personality";
-            profile=Personality.Load(personalityKey,out personalityUnreadable);
             SetAppearance(ReadAppearance());
-            Title="たまと話す";Width=466;Height=Math.Min(626,SystemParameters.WorkArea.Height-8);
+            Width=466;Height=Math.Min(626,SystemParameters.WorkArea.Height-8);
             WindowStyle=WindowStyle.None;WindowStartupLocation=WindowStartupLocation.Manual;ResizeMode=ResizeMode.NoResize;
             AllowsTransparency=true;Background=Brushes.Transparent;ShowInTaskbar=true;Topmost=true;
             FontFamily=Face;FontSize=13;UseLayoutRounding=true;
@@ -300,11 +299,11 @@ namespace NagiDesk
             appIcon.Cursor=Cursors.Hand;appIcon.ToolTip="姿の設定";
             appIcon.MouseLeftButtonDown+=delegate(object s,MouseButtonEventArgs e){e.Handled=true;OpenLooks();};
             var close=Btn("×",delegate{RequestHide();},Ink,Page,18);close.ToolTip="会話を閉じる（共有や通話も終了）";Place(title,close,Dock.Right);
-            options=Btn("設定",ShowOptions,Ink,Page);options.ToolTip="たまの設定、この会話のメモ・保存・リセット";Place(title,options,Dock.Right);
+            options=Btn("設定",ShowOptions,Ink,Page);options.ToolTip="人格や姿の設定、この会話のメモ・保存・リセット";Place(title,options,Dock.Right);
             hands=Btn("声で話す",ToggleConversation,"#485379",Page);hands.VerticalAlignment=VerticalAlignment.Center;Pad(hands,8,0,4,0);Place(title,hands,Dock.Right);
             close.Padding=options.Padding=new Thickness(8,4,8,4);hands.Padding=new Thickness(12,4,12,4);hands.MinHeight=32;
             var who=new StackPanel{VerticalAlignment=VerticalAlignment.Center};title.Children.Add(who);
-            var name=Label("たま",18,Page,true);name.FontFamily=new FontFamily("Yu Mincho, Yu Gothic UI");Pad(name,8,0,0,0);who.Children.Add(name);
+            nameplate.FontFamily=new FontFamily("Yu Mincho, Yu Gothic UI");Pad(nameplate,8,0,0,0);who.Children.Add(nameplate);
             provider.Style=ConnectionStyle;provider.FontSize=12;provider.HorizontalAlignment=HorizontalAlignment.Left;
             AutomationProperties.SetName(provider,"会話に使う AI");
             provider.ItemsSource=new[]{
@@ -351,7 +350,7 @@ namespace NagiDesk
             entry.BorderThickness=new Thickness(0);entry.TextWrapping=TextWrapping.Wrap;entry.Height=48;entry.Background=Brushes.Transparent;
             entry.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
             var inputGrid=new Grid();input.Children.Add(inputGrid);inputGrid.Children.Add(entry);
-            placeholder=Label("たまと話す…",14,"#737994");placeholder.IsHitTestVisible=false;placeholder.VerticalAlignment=VerticalAlignment.Top;Pad(placeholder,3,1,0,0);
+            placeholder=Label("",14,"#737994");placeholder.IsHitTestVisible=false;placeholder.VerticalAlignment=VerticalAlignment.Top;Pad(placeholder,3,1,0,0);
             inputGrid.Children.Add(placeholder);
             entry.TextChanged+=delegate{
                 placeholder.Visibility=entry.Text.Length==0?Visibility.Visible:Visibility.Hidden;
@@ -385,9 +384,12 @@ namespace NagiDesk
             PreviewDrop+=DropFiles;
             StateChanged+=delegate{if(WindowState==WindowState.Minimized&&(watch!=null||listening||handsFree||playing))Pause();};
             IsVisibleChanged+=delegate{if(!IsVisible&&watch!=null)Pause();};
+            Introduce();
             initializing=false;SetMode(0);
-            if(personalityUnreadable)SetStatus("人格設定を読み込めなかったため、初期設定で話します。",true);
+            if(personalityUnreadable)SetStatus(UnreadableNotice,true);
         }
+        // The name in this window. The placeholder below has it too, but also depends on what is going on.
+        void Introduce(){Title=Body.Who+"と話す";nameplate.Text=Body.Who;if(!initializing)Controls();}
         static void KeepSelection(object sender,MouseWheelEventArgs e)
         {
             if(!((ComboBox)sender).IsDropDownOpen)e.Handled=true;
@@ -406,13 +408,13 @@ namespace NagiDesk
         // The last connection for typing, to return to after a voice-only one.
         int written;
         void LeaveLive(){if(LiveMode&&!handsFree)ProviderId=written;}
-        void Message(string text,bool user)
+        void Message(string text,bool user,string who=null)
         {
             var content=new TextBox {Text=text,IsReadOnly=true,IsReadOnlyCaretVisible=false,BorderThickness=new Thickness(0),
                 TabIndex=30,IsTabStop=false,Padding=new Thickness(0),FontSize=14,Background=Brushes.Transparent,
                 Foreground=B(user?"#FFFFFF":Ink),TextWrapping=TextWrapping.Wrap,AcceptsReturn=true,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
             var bubble=new Border{Child=content,CornerRadius=user?new CornerRadius(12,12,3,12):new CornerRadius(3,12,12,12),
-                Background=B(user?Accent:"#FFFEFA"),Padding=new Thickness(12,8,12,8),MaxWidth=332,Margin=new Thickness(0,0,0,12),
+                Background=B(user?Accent:(who??Body.Who)==Look.Reo.Who?"#FFF0EA":"#FFFEFA"),Padding=new Thickness(12,8,12,8),MaxWidth=332,Margin=new Thickness(0,0,0,12),
                 HorizontalAlignment=user?HorizontalAlignment.Right:HorizontalAlignment.Left};
             lines.Children.Add(bubble);
         }
@@ -430,8 +432,7 @@ namespace NagiDesk
             lines.Children.Clear();
             if(History.Count==0&&LiveMode){LiveIntro();}
             else if(History.Count==0){
-                string greet=mode==1?"今日はどこを一緒に遊んでみようか。":DragonLook?"おかえり。しっぽ、どけとくね。ここ座る？":"おかえり。雲の上、ひとり分あけといたよ。";
-                Message(greet,false);
+                Message(mode==1?Body.AtWork:Body.Greeting,false);
                 if(DemoMode){
                     var prompt=Label(mode==0?"しぐさを試す":"こんな話から",12,Muted,true);
                     Pad(prompt,0,4,0,8);lines.Children.Add(prompt);
@@ -453,10 +454,18 @@ namespace NagiDesk
                     lines.Children.Add(tips);
                 }
                 else RenderStarters();
-            } else for(int j=0;j<History.Count;j++){
-                if(j%2==0&&History[j].StartsWith(GameShot.Marker,StringComparison.Ordinal)){
-                    var caption=Label(History[j],12,"#216258",true);Pad(caption,2,2,0,4);lines.Children.Add(caption);
-                }else Message(History[j],j%2==0);
+            } else{
+                string last=Body.Who;
+                Action<string,string> caption=delegate(string text,string color){
+                    var line=Label(text,12,color,true);Pad(line,2,2,0,4);lines.Children.Add(line);
+                };
+                for(int j=0;j<History.Count;j++){
+                    string who=Look.Speaker(History,j),said=Look.Words(History,j);
+                    if(who==""){caption(said,"#216258");last=Look.Speaker(History,j+1);continue;}
+                    // The name appears only where the other one takes over.
+                    if(j%2!=0&&who!=last){caption(who,Muted);last=who;}
+                    Message(said,j%2==0,who);
+                }
             }
             if(held[Slot])Aside("保存した会話を読み込めません。元のデータは残してあり、この会話は自動保存していません。アプリを開き直しても同じときは、「設定」の「この会話をリセット」で消すと自動保存を再開します。",true);
             scroll.ScrollToEnd();
@@ -495,7 +504,7 @@ namespace NagiDesk
                 if(MessageBox.Show(this,question,"たま",MessageBoxButton.YesNo,MessageBoxImage.Question)==MessageBoxResult.Yes)ResetTalk();
             },!handsFree&&(History.Count>0||held[Slot]));
             menu.Items.Add(Menus.Line());
-            add("たまを終了",delegate{RequestQuit();},true);
+            add("アプリを終了",delegate{RequestQuit();},true);
             return menu;
         }
         void ExportTalk()
@@ -504,16 +513,22 @@ namespace NagiDesk
             if(dlg.ShowDialog(this)!=true)return;
             try{
                 var sb=new StringBuilder();
-                for(int i=0;i<History.Count;i++)sb.AppendLine((i%2!=0?"たま　":History[i].StartsWith(GameShot.Marker,StringComparison.Ordinal)?"":"自分　")+History[i]);
+                for(int i=0;i<History.Count;i++)sb.AppendLine(Transcript(i));
                 File.WriteAllText(dlg.FileName,sb.ToString(),new UTF8Encoding(true));SetStatus("この会話を保存しました。");
             }catch{SetStatus("保存できませんでした。保存先を確認してください。",true);}
+        }
+        // A line of the conversation as plain text, with its speaker.
+        string Transcript(int i)
+        {
+            string who=Look.Speaker(History,i);
+            return (who==""?"":who+"　")+Look.Words(History,i);
         }
         internal static string Gesture(string s,bool dragon=false)
         {
             // Match direct requests only. A description such as 「敵が飛んでくる」 is not a command.
             if(String.IsNullOrWhiteSpace(s)||s.Length>80)return null;
             string text=Regex.Replace(s,@"[\s、。,.！？!?〜～♪]+","").Trim();
-            text=Regex.Replace(text,@"^(?:ねえ|ねぇ)?(?:(?:タマ|たま|玉|多摩|(?i:tama))ー?)?(?:ちゃん|くん|君|さん)?(?:ちょっと|もう一度|もう一回)?","");
+            text=Regex.Replace(text,@"^(?:ねえ|ねぇ)?"+Look.Called+@"?(?:ちゃん|くん|君|さん)?(?:ちょっと|もう一度|もう一回)?","");
             // Only an offer, before stripping the ending of 「おやつだよ」.
             if(!dragon&&Regex.IsMatch(text,@"^(?:はい|ほら|に)?(?:おやつ|オヤツ|(?:星(?:の|形の|型の))?クッキー)(?:だよ|を?(?:[あ上]げる|あげます|どうぞ|[食た]べて)(?:ね|よ)?)$"))
                 return "snack";
@@ -533,8 +548,8 @@ namespace NagiDesk
                 if(Regex.IsMatch(text,@"^(?:ぴょんと|ぴょんって)?(?:跳ねて|はねて|ジャンプして)(?:みて)?$"))return "bounce";
             }
             if(Regex.IsMatch(text,@"^(?:[一1１]回転(?:して)?|(?:くるっと)?回って)(みて|みせて|見せて)?$"))return "spin";
-            if(Regex.IsMatch(text,@"^おやすみ(?:なさい)?(?:(?:タマ|たま|玉|多摩|(?i:tama))ー?)?$"))return "sleep";
-            if(Regex.IsMatch(text,@"^(?:今日も|いつも|どうも|本当に|ほんとに|すごく|とても|めっちゃ|やっぱり)*(?:ありがとう(?:ございます|ございました)?|感謝(?:してる|します)?|助かった|かわいい|可愛い)(?:なあ|な|ね|よ|です|だね|タマ|たま)?$"))return "happy";
+            if(Regex.IsMatch(text,"^おやすみ(?:なさい)?"+Look.Called+"?$"))return "sleep";
+            if(Regex.IsMatch(text,@"^(?:今日も|いつも|どうも|本当に|ほんとに|すごく|とても|めっちゃ|やっぱり)*(?:ありがとう(?:ございます|ございました)?|感謝(?:してる|します)?|助かった|かわいい|可愛い|かっこいい|格好いい)(?:なあ|な|ね|よ|です|だね|"+Look.Called+")?$"))return "happy";
             return null;
         }
         public void Finish(){

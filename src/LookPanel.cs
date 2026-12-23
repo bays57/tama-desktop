@@ -25,12 +25,14 @@ namespace NagiDesk
 
         sealed partial class LookDialog : Window
         {
-            static readonly string[] Names={"星雲の子","青晶の竜"};
+            static readonly Look[] Looks=Look.All;
+            // The sky behind each one, from its middle to the corners, and the largest star in it.
+            static readonly string[][] Skies={new[]{"#AAA7CA","#484C74","#FFE8C7"},new[]{"#B9DCE1","#354E67","#C9F0FF"},new[]{"#E9BFA6","#533353","#FFE3A8"}};
             readonly Chat host;
-            readonly Familiar[] actors={new Familiar(false),new Familiar(true)};
-            readonly Border[] cards=new Border[2];
-            readonly RadioButton[] options=new RadioButton[2];
-            readonly Ellipse[] dots=new Ellipse[2];
+            readonly Familiar[] actors=Array.ConvertAll(Looks,look=>new Familiar(look));
+            readonly Border[] cards=new Border[Looks.Length];
+            readonly RadioButton[] options=new RadioButton[Looks.Length];
+            readonly Ellipse[] dots=new Ellipse[Looks.Length];
             readonly Button apply;
             readonly TextBlock message=Label("",12,"#943C30");
             readonly DispatcherTimer timer=new DispatcherTimer(DispatcherPriority.Background);
@@ -40,10 +42,11 @@ namespace NagiDesk
             {
                 host=owner;
                 if(!preview&&owner.IsVisible)Owner=owner;
-                Title="たまの姿";FontFamily=Face;ShowInTaskbar=false;Topmost=true;
+                Title="姿の設定";FontFamily=Face;ShowInTaskbar=false;Topmost=true;
                 WindowStartupLocation=Owner==null?WindowStartupLocation.CenterScreen:WindowStartupLocation.CenterOwner;
-                Width=preview?462:Math.Min(462,SystemParameters.WorkArea.Width);
-                MaxHeight=preview?426:Math.Min(426,SystemParameters.WorkArea.Height);
+                // Multiples of 4, borders included, as in the chat window.
+                Width=preview?648:Math.Min(648,SystemParameters.WorkArea.Width);
+                MaxHeight=preview?448:Math.Min(448,SystemParameters.WorkArea.Height);
                 SizeToContent=SizeToContent.Height;ResizeMode=ResizeMode.NoResize;
                 WindowStyle=WindowStyle.None;AllowsTransparency=true;Background=Brushes.Transparent;
                 UseLayoutRounding=true;
@@ -60,34 +63,41 @@ namespace NagiDesk
                 emblem.Children.Add(Star(10,24,3,Page));
                 Pad(emblem,0,0,11,0);Place(top,emblem,Dock.Left);
                 var heading=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-                heading.Children.Add(Label("たまの姿",19,Page,true));
-                var current=Label("現在の姿　"+Names[owner.DragonLook?1:0],12,Gold);
+                heading.Children.Add(Label(Title,19,Page,true));
+                var current=Label("現在の姿　"+owner.Body.Name,12,Gold);
                 Pad(current,0,2,0,0);heading.Children.Add(current);top.Children.Add(heading);
-                var header=new Border{Child=top,Background=B(Ink),Padding=new Thickness(17,10,12,11),
+                var header=new Border{Child=top,Background=B(Ink),Height=71,Padding=new Thickness(17,10,12,11),
                     CornerRadius=new CornerRadius(15,15,0,0)};
                 header.MouseLeftButtonDown+=delegate{if(Mouse.LeftButton==MouseButtonState.Pressed)DragMove();};
                 Place(layout,header,Dock.Top);
 
-                var footer=new StackPanel{Margin=new Thickness(18,0,18,16)};
-                message.Visibility=Visibility.Collapsed;Pad(message,0,0,0,9);footer.Children.Add(message);
+                var footer=new StackPanel{Margin=new Thickness(15,0,15,15)};
+                message.Visibility=Visibility.Collapsed;Pad(message,0,0,0,8);footer.Children.Add(message);
                 var buttons=new UniformGrid{Columns=2};
                 var cancel=Btn("キャンセル",Close,Pale,Ink,14);
                 apply=Btn("この姿にする",Confirm,Accent,Page,14);apply.IsDefault=true;
                 cancel.MinHeight=apply.MinHeight=40;
-                Pad(cancel,0,0,6,0);Pad(apply,6,0,0,0);
+                Pad(cancel,0,0,4,0);Pad(apply,4,0,0,0);
                 buttons.Children.Add(cancel);buttons.Children.Add(apply);footer.Children.Add(buttons);
                 Place(layout,footer,Dock.Bottom);
 
-                var row=new UniformGrid{Columns=2,Margin=new Thickness(12,17,12,16)};
-                for(int i=0;i<2;i++)row.Children.Add(Option(i));
+                var row=new UniformGrid{Columns=Looks.Length,Margin=new Thickness(11,16,11,16)};
+                for(int i=0;i<Looks.Length;i++)row.Children.Add(Option(i));
                 layout.Children.Add(new ScrollViewer{Content=row,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,
                     VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Focusable=false});
-                options[owner.DragonLook?1:0].IsChecked=true;
-                Pose(0);
+                int now=Array.IndexOf(Looks,owner.Body);
+                options[now].IsChecked=true;
+                for(int i=0;i<Looks.Length;i++)Pose(i,0);
                 if(preview)return;
                 timer.Interval=TimeSpan.FromMilliseconds(55);
-                timer.Tick+=delegate{if(IsVisible&&WindowState!=WindowState.Minimized)Pose(time.Elapsed.TotalSeconds);};
-                Loaded+=delegate{options[owner.DragonLook?1:0].Focus();time.Start();timer.Start();};
+                // The chosen one moves on every beat. The others take turns, which costs no more than two did.
+                int beat=0;
+                timer.Tick+=delegate{
+                    if(!IsVisible||WindowState==WindowState.Minimized)return;
+                    double t=time.Elapsed.TotalSeconds;int chosen=Chosen;
+                    Pose(chosen,t);Pose((chosen+1+beat)%Looks.Length,t);beat=(beat+1)%(Looks.Length-1);
+                };
+                Loaded+=delegate{options[now].Focus();time.Start();timer.Start();};
                 Closed+=delegate{timer.Stop();time.Stop();};
             }
 
@@ -100,36 +110,37 @@ namespace NagiDesk
 
             RadioButton Option(int index)
             {
-                bool dragon=index==1;
+                var sky=Skies[index];
                 var scene=new Grid{Width=196,Height=196,IsHitTestVisible=false};
-                scene.Children.Add(Star(9,17,32,dragon?"#C9F0FF":"#FFE8C7"));
+                scene.Children.Add(Star(9,17,32,sky[2]));
                 scene.Children.Add(Star(4,32,24,Page));
                 scene.Children.Add(Star(6,164,47,Page));
                 scene.Children.Add(Star(4,177,34,Gold));
                 scene.Children.Add(actors[index]);
-                var halo=new RadialGradientBrush(B(dragon?"#B9DCE1":"#AAA7CA").Color,B(dragon?"#354E67":"#484C74").Color);
+                var halo=new RadialGradientBrush(B(sky[0]).Color,B(sky[1]).Color);
                 halo.RadiusX=.69;halo.RadiusY=.76;
                 var portrait=new Border{Background=halo,CornerRadius=new CornerRadius(9),
                     Child=new Viewbox{Stretch=Stretch.Uniform,Child=scene}};
                 var caption=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,
-                    Margin=new Thickness(0,10,0,8)};
-                var mark=new Grid{Width=16,Height=16,Margin=new Thickness(0,1,9,0)};
+                    Height=24,Margin=new Thickness(0,8,0,0)};
+                var mark=new Grid{Width=16,Height=16,Margin=new Thickness(0,0,8,0)};
                 dots[index]=new Ellipse{StrokeThickness=1.5};mark.Children.Add(dots[index]);
                 var dot=new Ellipse{Width=8,Height=8,Fill=B(Accent)};
-                mark.Children.Add(dot);caption.Children.Add(mark);caption.Children.Add(Label(Names[index],15,Ink,true));
-                var content=new StackPanel();content.Children.Add(portrait);content.Children.Add(caption);
+                mark.Children.Add(dot);caption.Children.Add(mark);caption.Children.Add(Label(Looks[index].Name,15,Ink,true));
+                var note=Label(Looks[index].Note,12,Muted);note.Height=20;note.HorizontalAlignment=HorizontalAlignment.Center;
+                var content=new StackPanel();content.Children.Add(portrait);content.Children.Add(caption);content.Children.Add(note);
                 var card=cards[index]=new Border{CornerRadius=new CornerRadius(14),BorderThickness=new Thickness(2),
-                    Padding=new Thickness(4,4,4,0),Child=content};
-                var option=options[index]=new RadioButton{Content=card,Cursor=Cursors.Hand,Margin=new Thickness(6,0,6,0),
+                    Padding=new Thickness(2),Child=content};
+                var option=options[index]=new RadioButton{Content=card,Cursor=Cursors.Hand,Margin=new Thickness(4,0,4,0),
                     Template=new ControlTemplate(typeof(RadioButton)){VisualTree=new FrameworkElementFactory(typeof(ContentPresenter))}};
-                AutomationProperties.SetName(option,Names[index]);
+                AutomationProperties.SetName(option,Looks[index].Name);AutomationProperties.SetHelpText(option,Looks[index].Note);
                 option.Checked+=delegate{message.Visibility=Visibility.Collapsed;dot.Visibility=Visibility.Visible;Refresh();};
                 option.Unchecked+=delegate{dot.Visibility=Visibility.Hidden;};
                 dot.Visibility=Visibility.Hidden;
                 option.MouseEnter+=delegate{Refresh();};option.MouseLeave+=delegate{Refresh();};
                 option.KeyDown+=delegate(object sender,KeyEventArgs e){
                     if(e.Key!=Key.Left&&e.Key!=Key.Right)return;
-                    var next=options[e.Key==Key.Left?0:1];
+                    var next=options[Math.Max(0,Math.Min(Looks.Length-1,index+(e.Key==Key.Left?-1:1)))];
                     next.IsChecked=true;next.Focus();e.Handled=true;
                 };
                 return option;
@@ -137,27 +148,28 @@ namespace NagiDesk
 
             void Refresh()
             {
-                for(int i=0;i<2;i++)
+                for(int i=0;i<Looks.Length;i++)
                 {
                     bool selected=options[i].IsChecked==true;
                     cards[i].BorderBrush=B(selected?Accent:options[i].IsMouseOver?"#B69F83":"#DAD9E5");
                     cards[i].Background=B(selected?"#F0EFF8":"#FFFFFF");
                     dots[i].Stroke=B(selected?Accent:"#9899AE");
                 }
-                apply.Content=(options[1].IsChecked==true)==host.DragonLook?"このまま閉じる":"この姿にする";
+                apply.Content=Looks[Chosen]==host.Body?"このまま閉じる":"この姿にする";
             }
+            int Chosen{get{return Math.Max(0,Array.FindIndex(options,option=>option.IsChecked==true));}}
 
-            void Pose(double t)
+            void Pose(int i,double t)
             {
-                actors[0].Animate(t+.64,.14,-.05,"idle",0);
-                actors[1].Animate(t+1.68,-.14,-.05,"idle",0);
+                actors[i].Animate(t+.64+.9*i,i==0?.14:-.14,-.05,"idle",0);
             }
 
             void Confirm()
             {
-                bool dragon=options[1].IsChecked==true;
-                if(dragon==host.DragonLook||host.ApplyLook(dragon)){Close();return;}
-                message.Text="姿を変更できませんでした。もう一度お試しください。";
+                var look=Looks[Chosen];
+                if(look==host.Body||host.ApplyLook(look)){Close();return;}
+                message.Text=host.CanBecome(look)?"姿を変更できませんでした。もう一度お試しください。":
+                    "返事、通話、画面の共有が終わってから、もう一度選んでください。";
                 message.Visibility=Visibility.Visible;
             }
 

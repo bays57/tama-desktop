@@ -56,9 +56,10 @@ namespace NagiDesk
             var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
             app.Dispatcher.BeginInvoke(new Action(async delegate{
                 int code=1;Chat chat=null;
+                string id="test-watch-"+Guid.NewGuid().ToString("N");
                 try{
                     var audio=new Audio();
-                    chat=new Chat(delegate{},audio,"test-watch-"+Guid.NewGuid().ToString("N")){
+                    chat=new Chat(delegate{},audio,id){
                         ShowInTaskbar=false,ShowActivated=false,Topmost=false,Opacity=0
                     };
                     chat.Show();
@@ -66,7 +67,7 @@ namespace NagiDesk
                     Console.WriteLine("PASS: game watch, image questions, proactive feedback, rate limits, voice, cancellation and privacy");
                     code=0;
                 }catch(Exception ex){Console.Error.WriteLine(ex);}
-                finally{if(chat!=null)chat.Finish();app.Shutdown(code);}
+                finally{if(chat!=null)chat.Finish();Notebook.SavePrivate(id,"");app.Shutdown(code);}
             }));
             return app.Run();
         }
@@ -177,6 +178,7 @@ namespace NagiDesk
             game.Pending.SetResult("late");await auto;
             VerifyWatch(audio.Done==null&&History.Count==before+6,"no late speech");
             await TestCallSharing(audio);
+            await TestReoWatching(audio);
             before=History.Count-6;
 
             game=new GameWatchTests.Game();SelectTestGame(game.Select());
@@ -209,6 +211,26 @@ namespace NagiDesk
                 Hide();game.Gate.Set();await auto;
             }
             VerifyWatch(watch==null&&game.Calls==0,"hidden during capture");
+        }
+
+        // The other character suggests under its own name, and the mark in the stored line is not read out.
+        async Task TestReoWatching(GameWatchTests.Audio audio)
+        {
+            SetMode(0);
+            VerifyWatch(ApplyLook(Look.Reo)&&History.Count==0,"Reo at the screen");
+            var game=new GameWatchTests.Game{Response="[happy] 右の壁を蹴れ。"};
+            SelectTestGame(game.Select());
+            ++session;inCall=handsFree=listening=true;Controls();LocalEvent("listening","");
+            await WatchTick();game.Ms=5000;game.Color=Color.Green;await WatchTick();
+            VerifyWatch(audio.Spoken=="右の壁を蹴れ。"&&History.Count==2&&Look.Speaker(History,1)=="れお"&&
+                Look.Words(History,0).StartsWith("［れおの自動提案］ ")&&Look.Words(History,1)==audio.Spoken,"suggestion of Reo");
+            audio.Done();
+            VerifyWatch(!ApplyLook(Look.Cloud),"no other speaker while sharing");
+            game.Valid=false;await WatchTick();
+            VerifyWatch(watch==null&&inCall&&audio.Spoken.StartsWith("画面の共有が止まったぞ。"),"Reo says that sharing has ended");
+            Pause();
+            VerifyWatch(ApplyLook(Look.Cloud),"Tama again");
+            History.Clear();SetMode(1);
         }
 
         async Task TestCallSharing(GameWatchTests.Audio audio)
