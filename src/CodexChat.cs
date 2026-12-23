@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -9,16 +11,19 @@ using System.Web.Script.Serialization;
 
 namespace NagiDesk
 {
-    // Find the registered desktop package, even when Explorer has a different PATH.
+    // Find the installed Codex, even when Explorer has a different PATH.
     internal static class CodexChat
     {
         const string Family="OpenAI.Codex_2p2nqsd0c76g0";
+        const string NoStart="Codex を起動できませんでした。Codex アプリを一度開いてから、もう一度お試しください。";
+        internal const string SignIn="Codex に ChatGPT でログインするか、API を選んでください。";
+        internal const string LimitReached="Codex の利用枠に達しました。時間をおくか API を選んでください。";
         [DllImport("kernel32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
         static extern int GetPackagesByPackageFamily(string family,ref uint count,IntPtr names,ref uint size,IntPtr buffer);
         [DllImport("kernel32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
         static extern int GetPackagePathByFullName(string fullName,ref uint size,StringBuilder path);
 
-        static string Locate()
+        static string Packaged()
         {
             try {
                 uint n=0,len=0;
@@ -40,12 +45,41 @@ namespace NagiDesk
             }catch{}
             return null;
         }
-        static readonly string ProgramPath=Locate();
-        public static bool Available{get{return ProgramPath!=null;}}
-
-        internal static ProcessStartInfo StartInfo(string args,string folder)
+        // The desktop app keeps a copy per version that any program can run. Windows refuses to run
+        // the packaged original for anyone else, except in older versions of the app.
+        internal static List<string> Locate(string local,string packaged)
         {
-            var start=new ProcessStartInfo(ProgramPath,args){
+            var found=new List<string>();
+            try{
+                var root=new DirectoryInfo(Path.Combine(local,"OpenAI","Codex","bin"));
+                var copies=new List<FileInfo>();
+                if(root.Exists)foreach(var version in root.GetDirectories())copies.AddRange(version.GetFiles("codex.exe"));
+                copies.Sort((a,b)=>b.LastWriteTimeUtc.CompareTo(a.LastWriteTimeUtc));
+                foreach(var file in copies)found.Add(file.FullName);
+            }catch(IOException){}catch(UnauthorizedAccessException){}
+            string installed=Path.Combine(local,"Programs","OpenAI","Codex","bin","codex.exe");
+            if(File.Exists(installed))found.Add(installed);
+            if(packaged!=null)found.Add(packaged);
+            return found;
+        }
+        // Looked up on every use, because an update can replace all of them while Tama is open.
+        internal static Func<List<string>> Programs=
+            ()=>Locate(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),Packaged());
+        public static bool Available{get{return Programs().Count>0;}}
+
+        internal static Process Launch(string args,string folder,Action<ProcessStartInfo> prepare=null)
+        {
+            foreach(string program in Programs()){
+                var start=StartInfo(program,args,folder);
+                if(prepare!=null)prepare(start);
+                try{return Process.Start(start);}
+                catch(Win32Exception){} // Refused, just replaced or damaged. Try the next copy.
+            }
+            throw new InvalidOperationException(NoStart);
+        }
+        static ProcessStartInfo StartInfo(string program,string args,string folder)
+        {
+            var start=new ProcessStartInfo(program,args){
                 WorkingDirectory=folder,UseShellExecute=false,CreateNoWindow=true,WindowStyle=ProcessWindowStyle.Hidden,
                 RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,
                 StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8
@@ -54,10 +88,10 @@ namespace NagiDesk
                 start.EnvironmentVariables.Remove(k);
             return start;
         }
+        // Do not silently bill an API key configured on the CLI.
         internal static void RequireChatGPT(string folder)
         {
-            // Do not silently bill an API key configured on the CLI.
-            using(var check=Process.Start(StartInfo("login status",folder))){
+            using(var check=Launch("login status",folder)){
                 check.StandardInput.Close();
                 var output=check.StandardOutput.ReadToEndAsync();
                 var error=check.StandardError.ReadToEndAsync();
@@ -66,7 +100,7 @@ namespace NagiDesk
                     throw new InvalidOperationException("Codex のログイン状態を確認できません。");
                 }
                 if(check.ExitCode!=0||(output.Result+error.Result).IndexOf("using ChatGPT",StringComparison.OrdinalIgnoreCase)<0)
-                    throw new InvalidOperationException("Codex に ChatGPT でログインするか、API を選んでください。");
+                    throw new InvalidOperationException(SignIn);
             }
         }
         const string Flags="exec --ephemeral --ignore-user-config --skip-git-repo-check --color never "+
@@ -110,12 +144,10 @@ namespace NagiDesk
                         args+="--image "+Path.GetFileName(image)+" -- ";
                     }
                     RequireChatGPT(folder);
-                    var start=StartInfo(args+"-",folder);
-                    using(var job=new Process{StartInfo=start})
+                    token.ThrowIfCancellationRequested();
+                    using(var job=Launch(args+"-",folder))
                     using(var timeout=CancellationTokenSource.CreateLinkedTokenSource(token)){
                         timeout.CancelAfter(TimeSpan.FromSeconds(100));
-                        token.ThrowIfCancellationRequested();
-                        job.Start();
                         using(timeout.Token.Register(delegate{try{if(!job.HasExited)job.Kill();}catch{}})){
                             var result=job.StandardOutput.ReadToEndAsync();
                             var diagnostics=job.StandardError.ReadToEndAsync();
@@ -129,7 +161,7 @@ namespace NagiDesk
                             if(timeout.IsCancellationRequested)throw new InvalidOperationException("Codex の応答が時間内に届きませんでした。");
                             if(job.ExitCode!=0||response.Length==0){
                                 if(log.IndexOf("usage limit",StringComparison.OrdinalIgnoreCase)>=0)
-                                    throw new InvalidOperationException("Codex の利用枠に達しました。時間をおくか API を選んでください。");
+                                    throw new InvalidOperationException(LimitReached);
                                 throw new InvalidOperationException("Codex に接続できません。ログインと Astra の利用枠をご確認ください。");
                             }
                             return response;
@@ -139,9 +171,9 @@ namespace NagiDesk
                 catch(InvalidOperationException e){
                     token.ThrowIfCancellationRequested();
                     if(e.Message.StartsWith("Codex ",StringComparison.Ordinal))throw;
-                    throw new InvalidOperationException("Codex を起動できませんでした。");
+                    throw new InvalidOperationException(NoStart);
                 }
-                catch{token.ThrowIfCancellationRequested();throw new InvalidOperationException("Codex を起動できませんでした。");}
+                catch{token.ThrowIfCancellationRequested();throw new InvalidOperationException(NoStart);}
                 finally{
                     try{if(image!=null)File.Delete(image);}catch{}
                     try{Directory.Delete(folder,false);}catch{}

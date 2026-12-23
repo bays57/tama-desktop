@@ -18,7 +18,7 @@ namespace NagiDesk
         DispatcherTimer callTimer;
         readonly Stopwatch clock=new Stopwatch();
         long lastSound;
-        bool inCall,dictation,talking,heldSpeech,overlap;
+        bool inCall,dictation,talking,heldSpeech,overlap,answered;
         string liveMine="",liveReply="";
         LocalAnswer current;
         static readonly Regex EndPhrase=new Regex(@"^(?:(?:タマ|たま|玉|多摩|(?i:tama))ー?[、, ]*)?(?:ストップ|通話終了|停止|(?:通話|会話)(?:を)?(?:終了|終わり|終わって|止めて)|おしまい|ここまで|おやすみ(?:なさい)?)[。！!、\s]*$");
@@ -46,14 +46,18 @@ namespace NagiDesk
             if(callTimer==null){
                 callTimer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};
                 callTimer.Tick+=delegate{
-                    long now=clock.ElapsedMilliseconds;
-                    if(now>=1800000||now-lastSound>=(dictation?35000:90000)){
-                        bool single=dictation;
-                        Pause();SetStatus(single?"聞き取りを終了しました。":"通話を終了しました。");
-                    }
+                    if(!TimeUp(clock.ElapsedMilliseconds))return;
+                    bool single=dictation;
+                    Pause();SetStatus(single?"聞き取りを終了しました。":"通話を終了しました。");
                 };
             }
             callTimer.Start();
+        }
+        bool TimeUp(long now)
+        {
+            // Someone playing the shared game can be quiet for minutes.
+            bool patient=watch!=null&&!dictation;
+            return now>=1800000||!patient&&now-lastSound>=(dictation?35000:90000);
         }
         void BeginDictation()
         {
@@ -98,7 +102,7 @@ namespace NagiDesk
                 }
                 SetStatus("日本語認識を準備中…　「聞いています」が合図です。");
                 PrepareSpeech();
-                if(UseCodex&&watch==null)speechConnection=new CodexStream();
+                if(UseCodex)speechConnection=new CodexStream();
                 WatchCall();
                 Mic.Start(delegate(string kind,string text){
                     if(!closing&&id==session&&inCall)LocalEvent(kind,text);
@@ -126,7 +130,7 @@ namespace NagiDesk
             }
             CancelAnswer(false);
             if(History.Count%2==1)AppendLine(false,"（通話終了）");
-            talking=heldSpeech=overlap=false;
+            talking=heldSpeech=overlap=answered=viewLost=false;
             if(speechConnection!=null){speechConnection.Dispose();speechConnection=null;}
             entry.Clear();entry.IsUndoEnabled=true;
         }
@@ -187,6 +191,7 @@ namespace NagiDesk
             if(kind=="speech"||kind=="partial"||kind=="text")CancelSuggestion();
             if(kind=="speech"){
                 talking=true;overlap=current!=null;
+                if(watch!=null)watch.Glance();
                 if(playing&&!heldSpeech){
                     heldSpeech=voice is Voice&&((Voice)voice).SuspendPlayback();
                     if(!heldSpeech)CancelAnswer(true);
@@ -232,10 +237,7 @@ namespace NagiDesk
             var old=current;
             if(old==null)return;
             current=null;heldSpeech=false;
-            if(!old.Completed){
-                old.Stop.Cancel();
-                if(speechConnection!=null){speechConnection.Dispose();speechConnection=null;}
-            }
+            if(!old.Completed)old.Stop.Cancel();
             voice.Stop();playing=false;
             if(!old.Automatic){
                 if(old.Heard.Length!=0)AppendLine(false,old.Heard.ToString()+"…");
@@ -263,31 +265,28 @@ namespace NagiDesk
                 if(DemoMode){
                     await Task.Delay(130,reply.Stop.Token);
                     answer=Demo.Reply(Mode,prior,msg,null,null,DragonLook);
-                }else if(watch!=null){
-                    answer=await ConsultGame(msg,prior,reply.Stop.Token);
-                }else{
-                    string memo=ConversationMemo(Notebook.Read(provider.SelectedIndex,mode));
-                    if(UseCodex){
-                        if(speechConnection==null)speechConnection=new CodexStream();
-                        string prompt=CodexChat.Compose(persona+SpeechStyle,Mode,prior,msg,null,null,memo);
-                        answer=await speechConnection.Reply(prompt,fragment,reply.Stop.Token);
-                    }else{
-                        answer=await Brain.StreamAsync(provider.SelectedIndex==1?"openai":"anthropic",key.Password,
-                            persona+SpeechStyle,Mode,prior,msg,reply.Stop.Token,memo,fragment);
-                    }
-                }
+                }else if(watch!=null)answer=await ConsultGame(msg,prior,reply.Stop.Token,fragment);
+                else answer=await SpokenReply(persona+(viewLost?GameShot.Ended:"")+SpeechStyle,prior,msg,null,fragment,reply.Stop.Token);
                 if(current!=reply||!inCall)return;
-                reply.Completed=true;reply.Answer=answer.Trim();
+                answered=reply.Completed=true;reply.Answer=answer.Trim();
                 string missing=answer.Substring(Math.Min(reply.Received,answer.Length));
                 if(missing.Length>0)reply.Buffer.Append(missing);
                 Slice(reply,true);
-            }catch(GameWindow.BlankFrameException){
-                if(current!=reply||!inCall)return;
-                current=null;AppendLine(false,"（画面が暗転中か単色のため送信を見送りました）");
-                Waiting();SetStatus("映像が戻ったらもう一度話しかけてください。",true);
             }catch(OperationCanceledException){}
-            catch(Exception ex){if(current==reply)VoiceError(ex is InvalidOperationException?ex.Message:"音声の返事を取得できませんでした。");}
-            finally{reply.Stop.Dispose();}
+            catch(Exception ex){
+                if(current!=reply)return;
+                if(!answered){VoiceError(ex is InvalidOperationException?ex.Message:"音声の返事を取得できませんでした。");return;}
+                // One failure in a working call is no reason to hang up. The caller may be looking at a game, so say it.
+                answered=false;CancelAnswer(true);
+                Interject("ごめん、返事が途切れちゃった。もう一回話してみて。",null);
+            }finally{reply.Stop.Dispose();}
+        }
+        // Say something that does not answer the caller's last line.
+        void Interject(string text,string action)
+        {
+            current=new LocalAnswer{Completed=true,Automatic=true,Answer=text,Action=action};
+            current.Stop.Dispose();
+            current.Buffer.Append(text);Slice(current,true);
         }
         void Slice(LocalAnswer reply,bool final)
         {

@@ -14,7 +14,8 @@ namespace NagiDesk
         CancellationTokenSource suggesting;
         Button shareGame,askGame;
         readonly TextBlock sharing=Label("",12,"#216258",true);
-        bool micReady;
+        bool micReady,viewLost;
+        const string TogetherHint="\n今は同じ画面を見ながら声で話している。実況や雑談には、改善の話にせずそのまま反応して。";
 
         void BuildGameBar()
         {
@@ -30,8 +31,9 @@ namespace NagiDesk
             bool on=watch!=null;
             shareGame.Content=on?"共有停止":"画面を一緒に見る";
             shareGame.Background=B(on?"#9A4145":"#DBEBE6");shareGame.Foreground=B(on?Page:"#204D48");
-            shareGame.ToolTip=on?"画面共有と進行中の通話・送信を止めます（Esc）":"ゲームを選び、いまの画面を見ながら相談・自動提案";
-            shareGame.IsEnabled=on||editable;
+            shareGame.ToolTip=on?inCall?"画面共有だけを止めます。通話は続きます。":"画面共有と進行中の送信を止めます（Esc）":
+                "ゲームを選び、いまの画面を見ながら相談・自動提案。通話中でも始められます。";
+            shareGame.IsEnabled=on||CanShare;
             logOpen.Visibility=logAgain.Visibility=on?Visibility.Collapsed:Visibility.Visible;
             askGame.Visibility=on&&!handsFree?Visibility.Visible:Visibility.Collapsed;
             askGame.IsEnabled=editable&&entry.Text.Length==0;
@@ -53,27 +55,53 @@ namespace NagiDesk
                 "\n文字・声での質問にも画像を添えます。";
         }
 
+        // A call on the local microphone can gain or lose the picture at any time, whatever its topic.
+        bool CanShare{get{return watch==null&&!closing&&!LiveMode&&(inCall||pending==null&&!handsFree&&!listening);}}
+
         void ToggleSharing()
         {
-            if(watch!=null){Pause();SetStatus("画面共有を終了しました。");return;}
-            if(mode!=1||LiveMode||handsFree||listening||pending!=null||closing)return;
+            if(watch!=null){EndSharing("画面共有を終了しました。");return;}
+            if(!CanShare||!inCall&&mode!=1)return;
             if(DemoMode){SetStatus("画面を見るには、上の接続先で Astra · Codex か画像対応の API を選んでください。");return;}
             if(attachment!=null){SetStatus("添付を送るか外してから、ゲームを選んでください。");return;}
             if(!Ready())return;
-            StopAudio();StopLink();PickGame();
+            if(!inCall){StopAudio();StopLink();}
+            PickGame();
+        }
+
+        void EndSharing(string notice,bool warn=false)
+        {
+            if(!inCall){Pause();SetStatus(notice,warn);return;}
+            StopWatching();viewLost=true;
+            lastSound=clock.ElapsedMilliseconds; // Long silences only counted as normal while sharing.
+            // An answer about the picture stops with it. The same question is asked again without one.
+            bool again=current!=null&&!current.Completed;
+            if(again)CancelAnswer(true);
+            if(again&&!talking)Waiting();
+            Controls();SetStatus(notice+"通話は続いています。",warn);
+            if(again&&!talking&&History.Count%2==1)StartAnswer();
+        }
+
+        // Not the caller's doing. They are looking at the game, so a line in this window is not enough.
+        void LoseSharing(string notice,bool warn=false)
+        {
+            EndSharing(notice,warn);
+            if(!inCall||talking)return;
+            const string said="画面の共有が止まったよ。続けるなら、ゲームを選び直してね。";
+            if(current==null){Interject(said,null);return;}
+            current.Queue.Enqueue(said);SpeakNext(current);
         }
 
         void BeginWatching(GameWindow window,bool coach,int seconds)
         {
-            if(!IsVisible||closing||mode!=1||LiveMode||DemoMode||watch!=null||attachment!=null||
-                listening||handsFree||pending!=null||!window.IsValid||!Ready())return;
+            if(!IsVisible||!CanShare||!inCall&&mode!=1||DemoMode||attachment!=null||!window.IsValid||!Ready())return;
             StartWatching(new GameWatch(window.AppName,coach,seconds,()=>window.IsValid,()=>window.IsForeground,
                 ()=>GameWatch.Read(window),ReplyToGame));
         }
 
         void StartWatching(GameWatch selected)
         {
-            watch=selected;
+            watch=selected;viewLost=false;
             if(watchTimer==null){
                 watchTimer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};
                 watchTimer.Tick+=async delegate{await WatchTick();};
@@ -81,7 +109,8 @@ namespace NagiDesk
             watchTimer.Start();
             placeholder.Text="今の場面について聞く…";
             Controls();
-            SetStatus(selected.Automatic?"ゲームに戻ると、変化を見て提案します。声での相談は「声で話す」から。":
+            SetStatus(inCall?"画面を見ながら話しています。そのまま話しかけてください。":
+                selected.Automatic?"ゲームに戻ると、変化を見て提案します。声での相談は「声で話す」から。":
                 "相談するときだけ画面を送ります。「声で話す」でも相談できます。");
             FocusEntry();
         }
@@ -102,7 +131,7 @@ namespace NagiDesk
 
         bool CanSuggest()
         {
-            return watch!=null&&IsVisible&&IsEnabled&&!closing&&mode==1&&!LiveMode&&!DemoMode&&
+            return watch!=null&&IsVisible&&IsEnabled&&!closing&&!LiveMode&&!DemoMode&&
                 pending==null&&!playing&&!talking&&current==null&&entry.Text.Length==0&&attachment==null&&
                 History.Count%2==0&&(inCall?micReady:!handsFree&&!listening);
         }
@@ -113,7 +142,7 @@ namespace NagiDesk
             if(active==null)return;
             try{
                 if(!active.Active||!IsVisible||WindowState==WindowState.Minimized){
-                    Pause();SetStatus("共有を終了しました。続けるにはゲームを選び直してください。");return;
+                    LoseSharing("共有を終了しました。続けるにはゲームを選び直してください。");return;
                 }
                 RefreshSharing();
                 if(!active.Foreground()||!IsEnabled||!active.SampleDue||suggesting!=null)return;
@@ -135,11 +164,8 @@ namespace NagiDesk
                         History.Add(result);
                         if(History.Count>TalkLog.Lines)History.RemoveRange(0,2);
                         SaveTalk();RenderHistory();
-                        if(inCall){
-                            current=new LocalAnswer{Completed=true,Automatic=true,Answer=result,Action=action};
-                            current.Stop.Dispose();
-                            current.Buffer.Append(result);Slice(current,true);
-                        }else if(sound.IsChecked==true)ReadReply(result,action);
+                        if(inCall)Interject(result,action);
+                        else if(sound.IsChecked==true)ReadReply(result,action);
                         else move(action??"chat");
                     }catch(Exception){
                         if(!op.IsCancellationRequested)throw;
@@ -153,22 +179,38 @@ namespace NagiDesk
             }catch(OperationCanceledException){}
             catch(Exception e){
                 if(watch!=active)return;
-                Pause();SetStatus("共有を終了しました。"+(e is InvalidOperationException?e.Message:"画面を確認できませんでした。"),true);
+                LoseSharing("共有を終了しました。"+(e is InvalidOperationException?e.Message:"画面を確認できませんでした。"),true);
             }
         }
 
-        async Task<string> ConsultGame(string message,string[] history,CancellationToken token)
+        async Task<string> ConsultGame(string message,string[] history,CancellationToken token,Action<string> delta=null)
         {
             CancelSuggestion();
             var active=watch;
-            var frame=await active.Sample();
-            return await active.Ask(frame,message,history,false,()=>active==watch&&IsVisible&&!closing,token);
+            GameFrame frame=null;
+            // A black or minimized game must not leave a caller without an answer.
+            try{frame=await active.Latest();}catch{if(delta==null)throw;}
+            return await active.Ask(frame,message,history,false,()=>active==watch&&IsVisible&&!closing,token,delta);
         }
 
         Task<string> ReplyToGame(GameShot shot,CancellationToken token)
         {
-            string role=persona+shot.Hint+(inCall?SpeechStyle:ExpressionHint+(handsFree?SpokenHint:""));
-            return AttachedReply(role,shot.History,shot.Message,shot.Picture,token);
+            if(!inCall)return AttachedReply(persona+shot.Hint+ExpressionHint+(handsFree?SpokenHint:""),
+                shot.History,shot.Message,shot.Picture,token);
+            return SpokenReply(persona+shot.Hint+(shot.Delta!=null&&shot.Picture!=null?TogetherHint:"")+SpeechStyle,
+                shot.History,shot.Message,shot.Picture,shot.Delta??delegate{},token);
+        }
+
+        // One connection stays open through the call, and the voice can start before the reply is complete.
+        Task<string> SpokenReply(string role,string[] history,string message,Attachment item,
+            Action<string> delta,CancellationToken token)
+        {
+            string name=item==null?null:item.Name;
+            string memo=ConversationMemo(Notebook.Read(provider.SelectedIndex,mode));
+            if(!UseCodex)return Brain.StreamAsync(provider.SelectedIndex==1?"openai":"anthropic",key.Password,role,Mode,
+                history,message,name,item==null?null:item.Data,token,memo,delta);
+            if(speechConnection==null||speechConnection.Closed)speechConnection=new CodexStream();
+            return speechConnection.Reply(CodexChat.Compose(role,Mode,history,message,name,null,memo),item,delta,token);
         }
 
         Task<string> AttachedReply(string role,string[] history,string message,Attachment item,CancellationToken token)

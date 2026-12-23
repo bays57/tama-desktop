@@ -47,6 +47,11 @@ namespace NagiDesk
             }
         }
 
+        internal static string DataUrl(string fileName, string data)
+        {
+            return "data:" + ImageType(fileName) + ";base64," + data;
+        }
+
         private static object UserContent(JavaScriptSerializer json, bool claude, string message,
             string fileName, string attachment)
         {
@@ -63,7 +68,7 @@ namespace NagiDesk
                 };
             return new object[] {
                 new { type = "input_text", text = message },
-                new { type = "input_image", image_url = "data:" + mime + ";base64," + attachment }
+                new { type = "input_image", image_url = DataUrl(fileName, attachment) }
             };
         }
 
@@ -109,12 +114,12 @@ namespace NagiDesk
 
         // Incremental text in wire order. The caller marshals UI updates to the dispatcher.
         internal static Task<string> StreamAsync(string provider, string apiKey, string persona,
-            string mode, string[] history, string message, CancellationToken token, string memory,
-            Action<string> delta)
+            string mode, string[] history, string message, string fileName, string attachment,
+            CancellationToken token, string memory, Action<string> delta)
         {
             if (delta == null) throw new ArgumentNullException("delta");
-            return SendCoreAsync(Client, provider, apiKey, persona, mode, history, message, null, null,
-                token, memory, delta);
+            return SendCoreAsync(Client, provider, apiKey, persona, mode, history, message, fileName,
+                attachment, token, memory, delta);
         }
 
         internal static async Task<string> SendCoreAsync(HttpClient client, string provider, string apiKey,

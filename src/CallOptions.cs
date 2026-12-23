@@ -50,7 +50,7 @@ namespace NagiDesk
                 LiveMode?"マイクの音声と、この通話用のメモ・直近6往復を OpenAI に送ります。相づちや言い直しも聞き取れる音声専用のモデルです。\n\n接続中は 1 分 0.05 米ドル、30 分で 1.50 米ドル。通話中はイヤホンを推奨します。":
                 "Kotoba-Whisper がこの PC で音声を文字にします。"+
                 (DemoMode?"定型文で返事をします。外部には送信しません。":"認識した文とメモ・直近6往復を "+(UseCodex?"OpenAI に自動送信し、Codex の利用枠を使います。":ProviderName+" に自動送信します。API 利用料がかかります。"));
-            if(watch!=null)desc+="\n\n共有中のゲーム画面も質問ごとに送ります。"+(watch.Automatic?"自動提案も続きます。":"")+"通話を終了すると共有も止まります。";
+            if(watch!=null)desc+="\n\n共有中のゲーム画面も質問ごとに送ります。"+(watch.Automatic?"自動提案も続きます。":"")+"共有だけを途中で止めたり、始め直したりもできます。通話を終了すると共有も止まります。";
             var policy=Label(desc,13,Muted);Pad(policy,0,7,0,11);panel.Children.Add(policy);
             if(!LiveMode){
                 var replyVoice=ReplyVoicePanel(win.Width-44,true);
@@ -69,7 +69,8 @@ namespace NagiDesk
             }
             var hint=Label(DirectMode?"声の選択はこの PC に保存されます。有料 API への自動切り替えはありません。":LiveMode?"標準の声は Harema です。":"割り込んで話すときはイヤホンを使うと、たまが自分の声に反応するのを防げます。",12,Muted);
             Pad(hint,0,5,0,13);panel.Children.Add(hint);
-            var stop=Label("通話中はマイクが有効です。終了は「ストップ」か Esc。無言が90秒続いたときと、開始から30分で自動終了します。",12,Muted);
+            var stop=Label("通話中はマイクが有効です。終了は「ストップ」か Esc。"+(LiveMode?"":"画面の共有中を除き、")+
+                "無言が90秒続いたときと、開始から30分で自動終了します。",12,Muted);
             Pad(stop,0,0,0,13);panel.Children.Add(stop);
             var start=Btn("マイクをオンにして通話開始",delegate{result=1;win.Close();},Accent,Page,14);
             start.MinHeight=40;panel.Children.Add(start);

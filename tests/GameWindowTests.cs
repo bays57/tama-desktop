@@ -56,6 +56,7 @@ namespace NagiDesk
                             if(cmd==null||cmd=="stop"){game.BeginInvoke(new Action(game.Close));return;}
                             game.Invoke(new Action(delegate{
                                 if(cmd=="rename")game.Text=title+" changed";
+                                if(cmd=="edit")game.Text="(*) "+title+"*";
                                 if(cmd=="restore")game.Text=title;
                                 if(cmd=="black"){game.DrawScene=false;game.Refresh();}
                                 if(cmd=="minimize")game.WindowState=FormWindowState.Minimized;
@@ -93,6 +94,8 @@ namespace NagiDesk
                         var right=frame.GetPixel(3*frame.Width/4,frame.Height/2);
                         Check(left.R>200&&left.G<30&&right.B>200&&right.G<30,"only selected scene");
                     }
+                    Command(child,"edit");
+                    Check(game.IsValid,"unsaved work in an editor");
                     Command(child,"rename");
                     Check(!game.IsValid,"title switch");Reject(game,"renamed");
                     Command(child,"restore");

@@ -164,16 +164,20 @@ namespace NagiDesk
             VerifyWatch(game.Last.Message=="じゃあ別の案は？"&&game.Last.History.Length==before+2,"duplex interrupt without duplicate history");
             audio.Done();
             VerifyWatch(current==null&&History.Count==before+4,"duplex complete");
-            game.Blank=true;LocalEvent("speech","");LocalEvent("text","今どう？");
-            await UntilWatch(()=>current==null);
-            VerifyWatch(game.Calls==2&&watch!=null&&inCall&&History.Count==before+6&&CanSuggest(),"blank keeps mic");
+            game.Blank=true;game.Ms+=5000;LocalEvent("speech","");LocalEvent("text","今どう？");
+            await UntilWatch(()=>playing);
+            VerifyWatch(game.Calls==3&&game.Last.Picture==null&&game.Last.Hint==GameShot.Unseen,"blank is answered without a picture");
+            audio.Done();
+            VerifyWatch(watch!=null&&inCall&&History.Count==before+6&&CanSuggest(),"blank keeps mic");
             game.Blank=false;
             game.Ms+=31000;game.Color=Color.Green;game.Pending=new TaskCompletionSource<string>();
-            auto=WatchTick();await UntilWatch(()=>game.Calls==3);
+            auto=WatchTick();await UntilWatch(()=>game.Calls==4);
             LocalEvent("speech","");LocalEvent("text","ストップ");
             VerifyWatch(!inCall&&watch==null&&game.Token.IsCancellationRequested,"voice stop cancels auto");
             game.Pending.SetResult("late");await auto;
             VerifyWatch(audio.Done==null&&History.Count==before+6,"no late speech");
+            await TestCallSharing(audio);
+            before=History.Count-6;
 
             game=new GameWatchTests.Game();SelectTestGame(game.Select());
             await WatchTick();game.Ms=5000;game.Pending=new TaskCompletionSource<string>();
@@ -205,6 +209,41 @@ namespace NagiDesk
                 Hide();game.Gate.Set();await auto;
             }
             VerifyWatch(watch==null&&game.Calls==0,"hidden during capture");
+        }
+
+        async Task TestCallSharing(GameWatchTests.Audio audio)
+        {
+            // Everyday talk can share a screen too, without losing the conversation.
+            SetMode(0);
+            var game=new GameWatchTests.Game{Ms=5000};
+            VerifyWatch(CanShare,"ready to share");
+            listening=true;VerifyWatch(!CanShare,"not while dictating");
+            ++session;inCall=handsFree=true;Controls();LocalEvent("listening","");
+            VerifyWatch(shareGame.IsEnabled&&TimeUp(lastSound+90000)&&!TimeUp(lastSound+89000),"sharing can join a silent-limited call");
+            SelectTestGame(game.Select());
+            VerifyWatch(inCall&&shareGame.IsEnabled&&!TimeUp(lastSound+600000)&&TimeUp(1800000),"quiet players keep the call");
+
+            LocalEvent("speech","");LocalEvent("text","これ何？");
+            await UntilWatch(()=>playing);
+            VerifyWatch(game.Reads==1&&game.Calls==1&&game.Last.Picture!=null&&game.Last.Hint.Contains("1コマ"),"one read for a short question");
+            audio.Done();
+            game.Ms+=20000;LocalEvent("speech","");await UntilWatch(()=>game.Reads==2);
+            game.Ms+=3000;game.Color=Color.Red;LocalEvent("text","さっきの場面から、どう変わったと思う？");
+            await UntilWatch(()=>playing);
+            VerifyWatch(game.Reads==3&&game.Last.Hint.Contains("上は約3秒前"),"longer question shows both moments");
+            audio.Done();
+
+            ToggleSharing();
+            VerifyWatch(watch==null&&!watchTimer.IsEnabled&&inCall&&!playing&&CanShare&&shareGame.IsEnabled&&
+                status.Text.Contains("通話は続いています")&&TimeUp(lastSound+90000),"sharing stops, the call goes on with its silence limit");
+
+            SelectTestGame(game.Select());game.Valid=false;await WatchTick();
+            VerifyWatch(watch==null&&inCall&&audio.Spoken.StartsWith("画面の共有が止まった"),"losing the game is said and does not hang up");
+            audio.Done();audio.Done();
+            VerifyWatch(current==null&&game.Calls==2&&History.Count%2==0,"the notice is not part of the talk");
+            Pause();
+            VerifyWatch(!inCall&&History.Count%2==0,"hang up");
+            History.Clear();SetMode(1);
         }
     }
 }
