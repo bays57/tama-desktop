@@ -278,6 +278,7 @@ namespace NagiDesk
         long lastUser;
         bool stop;
         static readonly Regex StopPhrase=new Regex(@"^\s*(?:"+Look.Called+@"[、, ]*)?(?:ストップ|停止|(?:通話|会話)(?:を)?終了(?:して)?|おやすみ(?:なさい)?)[。！!、\s]*$");
+        internal const string Asked="音声で通話を終了しました。";
         internal LiveCaptions(Action<string,string> update){this.update=update;}
         void Finish(Line line)
         {
@@ -303,7 +304,7 @@ namespace NagiDesk
         {
             if(now-user.LastWall>=950||(now-user.LastWall>=420&&StopPhrase.IsMatch(user.Text.ToString())))Finish(user);
             if(now-assistant.LastWall>=950)Finish(assistant);
-            if(stop)return "音声で通話を終了しました。";
+            if(stop)return Asked;
             if(now>=1800000)return "通話開始から30分が経ったので終了しました。";
             if(now-lastUser>=90000)return "90秒間発言がなかったため通話を終了しました。";
             return null;

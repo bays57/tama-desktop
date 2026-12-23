@@ -46,18 +46,48 @@ namespace NagiDesk
             if(callTimer==null){
                 callTimer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};
                 callTimer.Tick+=delegate{
-                    if(!TimeUp(clock.ElapsedMilliseconds))return;
-                    bool single=dictation;
-                    Pause();SetStatus(single?"聞き取りを終了しました。":"通話を終了しました。");
+                    long now=clock.ElapsedMilliseconds;
+                    if(!TimeUp(now,InFront))return;
+                    if(dictation){Pause();SetStatus("聞き取りを終了しました。");return;}
+                    StopWatching();StopAudio();
+                    SetStatus(now>=Longest?"開始から30分たったので、通話を終了しました。":"90秒間話しかけられなかったので、通話を終了しました。");
+                    CallEnded(Body.TimesUp);
                 };
             }
             callTimer.Start();
         }
-        bool TimeUp(long now)
+        const int Longest=1800000;
+        // Silence ends a call only while this window is in front. Someone who plays or works in another window,
+        // with or without sharing it, can be quiet for minutes. The voice stays on this PC until it becomes words.
+        bool TimeUp(long now,bool front)
         {
-            // Someone playing the shared game can be quiet for minutes.
-            bool patient=watch!=null&&!dictation;
-            return now>=1800000||!patient&&now-lastSound>=(dictation?35000:90000);
+            long quiet=now-lastSound;
+            return now>=Longest||(dictation?quiet>=35000:front&&watch==null&&quiet>=90000);
+        }
+
+        // For the pet. While this window is closed, nothing else shows that the microphone is on.
+        internal bool OnCall{get{return handsFree;}}
+        internal string CallLabel{get{return !handsFree?null:inCall&&!micReady?"通話の準備中…":watch!=null?"● 通話中 · 共有中":"● 通話中";}}
+        // Between gestures. In a call the pet shows whose turn it is.
+        internal string Pose{get{return !handsFree?"idle":playing?"speak":current!=null||pending!=null?"think":"listen";}}
+
+        // The call ended without being asked to. For someone looking at another window, a line in this one is not enough.
+        void CallEnded(string said)
+        {
+            if(!OnScreen)News="通話が終了しました";
+            if(closing||InFront||said==null)return;
+            playing=true;int id=session;Controls();
+            Action done=delegate{
+                if(closing||id!=session||!playing)return;
+                playing=false;Controls();move("idle");
+            };
+            SpeakReply(said,delegate{if(!closing&&id==session&&playing)move("speak");},done,delegate{done();});
+        }
+        // Nobody is there to hear a notice, for example at a locked PC.
+        internal void EndCall(string notice)
+        {
+            if(!handsFree)return;
+            Pause();SetStatus(notice);CallEnded(null);
         }
         void BeginDictation()
         {
@@ -156,6 +186,7 @@ namespace NagiDesk
         {
             switch(kind){
                 case "meter":
+                    micReady=true;
                     if(direct!=null)Meter(direct.InputLevel,"Windows の既定の入力");
                     else if(realtime!=null)Meter(realtime.InputLevel,"Windows の既定の入力");
                     return;
@@ -163,7 +194,7 @@ namespace NagiDesk
                 case "motion":move(value);return;
                 case "state":SetStatus(value);return;
                 case "error":VoiceError(value);return;
-                case "end":Pause();SetStatus(value);return;
+                case "end":Pause();SetStatus(value);if(value!=LiveCaptions.Asked)CallEnded(Body.TimesUp);return;
                 case "input":liveMine=value;break;
                 case "output":liveReply=value;break;
                 case "user":
@@ -192,6 +223,7 @@ namespace NagiDesk
             if(kind=="speech"||kind=="partial"||kind=="text")CancelSuggestion();
             if(kind=="speech"){
                 talking=true;overlap=current!=null;
+                PrepareSpeech(); // The voice engine rests during a long silence.
                 if(watch!=null)watch.Glance();
                 if(playing&&!heldSpeech){
                     heldSpeech=voice is Voice&&((Voice)voice).SuspendPlayback();
@@ -338,7 +370,7 @@ namespace NagiDesk
                 reply.Heard.Append(phrase);playing=heldSpeech=reply.Audible=false;
                 if(localMic!=null)localMic.Playback(false);
                 SpeakNext(reply);
-            },delegate(string error){if(current==reply)VoiceError(error);});
+            },delegate(string error){if(current==reply)VoiceError(error,true);});
             if(!reply.Audible&&playing)ShowPhrase(reply);
         }
     }

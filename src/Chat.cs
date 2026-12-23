@@ -239,7 +239,7 @@ namespace NagiDesk
         VoiceStyle chosenStyle;
         double previewMouth=-1;
         public double Mouth {get{return previewMouth>=0?previewMouth:direct!=null?direct.Mouth:realtime==null?voice.Mouth:realtime.Mouth;}}
-        readonly Button options,hands,keep;
+        readonly Button options,hands,keep,shut;
         readonly string[] drafts=new string[Slots];
         int draftIndex=-1;
         string logPath;
@@ -298,10 +298,10 @@ namespace NagiDesk
             Pad(appIcon,0,0,4,0);Place(title,appIcon,Dock.Left);
             appIcon.Cursor=Cursors.Hand;appIcon.ToolTip="姿の設定";
             appIcon.MouseLeftButtonDown+=delegate(object s,MouseButtonEventArgs e){e.Handled=true;OpenLooks();};
-            var close=Btn("×",delegate{RequestHide();},Ink,Page,18);close.ToolTip="会話を閉じる（共有や通話も終了）";Place(title,close,Dock.Right);
+            shut=Btn("×",delegate{RequestHide();},Ink,Page,18);Place(title,shut,Dock.Right);
             options=Btn("設定",ShowOptions,Ink,Page);options.ToolTip="人格や姿の設定、この会話のメモ・保存・リセット";Place(title,options,Dock.Right);
             hands=Btn("声で話す",ToggleConversation,"#485379",Page);hands.VerticalAlignment=VerticalAlignment.Center;Pad(hands,8,0,4,0);Place(title,hands,Dock.Right);
-            close.Padding=options.Padding=new Thickness(8,4,8,4);hands.Padding=new Thickness(12,4,12,4);hands.MinHeight=32;
+            shut.Padding=options.Padding=new Thickness(8,4,8,4);hands.Padding=new Thickness(12,4,12,4);hands.MinHeight=32;
             var who=new StackPanel{VerticalAlignment=VerticalAlignment.Center};title.Children.Add(who);
             nameplate.FontFamily=new FontFamily("Yu Mincho, Yu Gothic UI");Pad(nameplate,8,0,0,0);who.Children.Add(nameplate);
             provider.Style=ConnectionStyle;provider.FontSize=12;provider.HorizontalAlignment=HorizontalAlignment.Left;
@@ -382,14 +382,27 @@ namespace NagiDesk
             AllowDrop=true;
             PreviewDragOver+=delegate(object o,DragEventArgs e){if(e.Data.GetDataPresent(DataFormats.FileDrop)){e.Effects=CanAttach?DragDropEffects.Copy:DragDropEffects.None;e.Handled=true;}};
             PreviewDrop+=DropFiles;
-            StateChanged+=delegate{if(WindowState==WindowState.Minimized&&(watch!=null||listening||handsFree||playing))Pause();};
-            IsVisibleChanged+=delegate{if(!IsVisible&&watch!=null)Pause();};
+            StateChanged+=delegate{ScreenChanged();};
+            IsVisibleChanged+=delegate{ScreenChanged();};
+            Activated+=delegate{lastSound=clock.ElapsedMilliseconds;}; // Silence counts from here. See TimeUp.
             Introduce();
             initializing=false;SetMode(0);
             if(personalityUnreadable)SetStatus(UnreadableNotice,true);
         }
         // The name in this window. The placeholder below has it too, but also depends on what is going on.
         void Introduce(){Title=Body.Who+"と話す";nameplate.Text=Body.Who;if(!initializing)Controls();}
+        internal bool OnScreen{get{return IsVisible&&WindowState!=WindowState.Minimized;}}
+        bool InFront{get{return OnScreen&&IsActive;}}
+        // What happened while this window was closed. The pet shows it until the window is opened.
+        internal string News{get;private set;}
+        // Closed, minimized or shown again. A call goes on without this window, together with a shared screen,
+        // and so does a reply on its way. Dictation, reading aloud and sharing without a call need the window.
+        void ScreenChanged()
+        {
+            if(closing)return;
+            if(OnScreen){News=null;scroll.ScrollToEnd();}
+            else if(!handsFree&&(pending==null||watch!=null))Pause();
+        }
         static void KeepSelection(object sender,MouseWheelEventArgs e)
         {
             if(!((ComboBox)sender).IsDropDownOpen)e.Handled=true;

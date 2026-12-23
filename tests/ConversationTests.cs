@@ -147,8 +147,11 @@ namespace NagiDesk
                 audio.Heard==null && provider.IsEnabled && !entry.IsReadOnly,"no ghost reactivation after pause");
             StartConversation();
             audio.Failed("聞き取れませんでした。");
-            CheckConversation(!handsFree && !listening && audio.Spoken==2 && History.Count==6,
+            CheckConversation(!handsFree && !listening && History.Count==6,
                 "recognition failure stops without sending");
+            CheckConversation(audio.Spoken==3 && playing && News!=null,"and is announced away from the window");
+            audio.Finished();
+            CheckConversation(!playing && mood()=="idle","quiet after the notice");
 
             foreach(string offer in new[]{"おやつあげる","おやつをあげる","おやつ上げる","おやつどうぞ",
                                          "たま、おやつだよ！","たまにおやつをあげる","はい、星形のクッキーどうぞ。"}){
@@ -162,7 +165,7 @@ namespace NagiDesk
             CheckConversation(mood()=="snack"&&pending!=null,"eat before the reply");
             await WaitForConversation(()=>pending==null,"snack reply");
             CheckConversation(mood()=="idle"&&History.Count==8&&History[7].Contains("星のクッキー")
-                &&audio.Spoken==2,"offline snack, release thinking state");
+                &&audio.Spoken==3,"offline snack, release thinking state");
             CheckConversation(Demo.Reply(Mode,History.ToArray(),History[6],null,null,Look.Cloud)!=History[7],
                 "varied snack response");
             CheckConversation(!Demo.Reply(Mode,null,History[6],null,null,Look.Dragon).Contains("星のクッキー"),

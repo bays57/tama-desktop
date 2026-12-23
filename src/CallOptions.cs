@@ -125,14 +125,15 @@ namespace NagiDesk
         }
         string CallPolicy(int way)
         {
-            string end="\n終えるときは「ストップ」と話すか、Esc を押します。";
+            string end="\n会話画面を閉じても続きます。「ストップ」と話すか、会話画面の Esc で終わります。\n";
             if(way==4)return "マイクの音声と、通話用のメモ・直近6往復を OpenAI に送ります。30 分で 1.50 米ドルです。イヤホンをおすすめします。"+end+CallLimit;
             if(way==5)return "マイクの音声と、"+Body.Who+"の設定、通話用のメモ・直近6往復を OpenAI に送ります。"+end+CallLimit;
             string text=(LocalCalls?"声はこの PC で文字にします。":"一言ずつ聞き取って文字にします。")+
                 (written==0?"外部には送りません。":"その文とメモ・直近6往復を "+(written==3?"OpenAI に送り、Codex の利用枠を使います。":
                     (written==1?"OpenAI":"Anthropic")+" に送り、送信ごとに API 料金がかかります。"));
             if(watch!=null)text+="共有中の画面も質問ごとに送"+(LocalCalls?"ります。共有だけ止めることも、始め直すこともできます。":"り、")+"通話を終えると共有も止まります。";
-            return text+end+(LocalCalls?"無言が 90 秒続いたとき（画面の共有中は除く）と、開始から 30 分で自動で終わります。":
+            return text+end+(LocalCalls?watch!=null?"開始から 30 分で自動で終わります。":
+                "開始から 30 分たつか、会話画面が手前のまま無言が 90 秒続くと、自動で終わります。":
                 "無言が続いたときと、"+MaxTurns+" 往復で自動で終わります。");
         }
         const string CallLimit="無言が 90 秒続いたときと、開始から 30 分で自動で終わります。";

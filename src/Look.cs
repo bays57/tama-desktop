@@ -10,11 +10,13 @@ namespace NagiDesk
         internal readonly string Id,Name,Note;
         internal string Who="たま",Me="僕";
         // What the app itself says for the character: with nothing said yet in either topic, before a call,
-        // after a lost reply, and when a shared screen is gone.
+        // after a lost reply, when a shared screen is gone, and when a call ends by itself.
         internal string Greeting,AtWork="今日はどこを一緒に遊んでみようか。",
             OnPhone="もしもし。僕が話してる途中でも、思いついたらそのまま話しかけてね。",
             Lost="ごめん、返事が途切れちゃった。もう一回話してみて。",
-            Unshared="画面の共有が止まったよ。続けるなら、ゲームを選び直してね。";
+            Unshared="画面の共有が止まったよ。続けるなら、ゲームを選び直してね。",
+            TimesUp="いったん通話を終わりにするね。続けるなら、もう一度かけてね。",
+            Dropped="ごめん、通話が切れちゃった。続けるなら、もう一度かけてね。";
 
         internal static readonly Look
             Cloud=new Look("cloud","星雲の子","雲の姿の、たま"){Greeting="おかえり。雲の上、ひとり分あけといたよ。"},
@@ -24,7 +26,9 @@ namespace NagiDesk
                 AtWork="見せてみろ。つまらなかったら、つまらないって言うからな。",
                 OnPhone="おう、聞こえてる。俺が話してる途中でも、割り込んでいいぞ。",
                 Lost="悪い、返事が途切れた。もう一回言ってくれ。",
-                Unshared="画面の共有が止まったぞ。続けるなら、ゲームを選び直してくれ。"};
+                Unshared="画面の共有が止まったぞ。続けるなら、ゲームを選び直してくれ。",
+                TimesUp="いったん切るぞ。続けるなら、もう一度かけてくれ。",
+                Dropped="悪い、通話が切れた。続けるなら、もう一度かけてくれ。"};
         internal static readonly Look[] All={Cloud,Dragon,Reo};
         Look(string id,string name,string note){Id=id;Name=name;Note=note;}
         internal static Look Find(string id){return Array.Find(All,look=>look.Id==id)??Cloud;}
