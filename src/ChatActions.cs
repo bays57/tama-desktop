@@ -203,7 +203,7 @@ namespace NagiDesk
         {
             if(!CanAttach||attachment==null)return;
             var a=attachment;
-            var dialog=new Window{Owner=this,Title="添付の確認",FontFamily=Face,Background=B(Page),
+            var dialog=new Window{Owner=this,Title="添付の確認",Icon=Icon,FontFamily=Face,Background=B(Page),
                 Width=Math.Min(540,SystemParameters.WorkArea.Width),Height=Math.Min(420,SystemParameters.WorkArea.Height),
                 WindowStartupLocation=WindowStartupLocation.CenterOwner,ShowInTaskbar=false};
             var area=new DockPanel{Margin=new Thickness(16)};

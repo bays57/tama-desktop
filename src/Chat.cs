@@ -228,7 +228,7 @@ namespace NagiDesk
         readonly ScrollViewer scroll=new ScrollViewer();
         readonly TextBox entry=new TextBox();
         readonly ComboBox provider=new ComboBox();
-        readonly Image appIcon=new Image{Source=AppIcon.Picture,Width=44,Height=44,Stretch=Stretch.Uniform};
+        readonly Image appIcon=new Image{Width=44,Height=44,Stretch=Stretch.Uniform};
         readonly TextBlock placeholder,nameplate=Label("",18,Page,true);
         readonly ProgressBar meter=new ProgressBar{Minimum=0,Maximum=1,Height=4,Margin=new Thickness(20,0,20,8),
             Foreground=B("#656CB3"),Background=B("#E3E0ED"),BorderThickness=new Thickness(0),Visibility=Visibility.Collapsed};
