@@ -24,9 +24,11 @@ namespace NagiDesk
         internal void Travel(RoamPlanner route,double dt){
             if(dragon||dt<=0||Double.IsNaN(dt)||dt>.30)return;
             dt=Math.Min(.06,dt);
+            if(red)solar.Walk(route.Standing,(mirror?-1:1)*route.Paced*ViewWidth,dt);
             double k=1-Math.Exp(-dt*11);
             flight+=k*((route.Flying?1:0)-flight);
-            pace+=k*(route.Speed-pace);
+            // Walking takes no wingbeats.
+            pace+=k*((route.Walking?0:route.Speed)-pace);
             course+=k*(route.Side-course);
             climb+=k*(route.Climb-climb);
             launch+=k*(route.Departure-launch);
@@ -36,6 +38,11 @@ namespace NagiDesk
             // recovery strokes and held glides.
             wingPhase=(wingPhase+dt*(8.9+3.1*climb+2.2*launch+1.2*brake))%(2*Math.PI);
             phaseReady=true;
+        }
+        // "paced" is how far it went to the right since the last frame, in widths of the pet.
+        internal void WalkPreview(bool walking,double paced,double dt){
+            if(red&&dt>0)solar.Walk(walking,(mirror?-1:1)*paced*ViewWidth,dt);
+            if(red&&walking)pace=0;
         }
         internal void TravelPreview(double motion,double direction,double rising){
             pace=motion;course=direction;climb=rising;

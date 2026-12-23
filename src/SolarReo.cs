@@ -38,12 +38,10 @@ namespace NagiDesk
                 double left=Weight(x,y,282,561,77,65),right=Weight(x,y,551,586,83,67);
                 b.eyes=left+right;
                 b.lid=(567-y)*left+(593-y)*right;
-                b.farFoot=Weight(x,y,319,1092,80,89);
-                b.nearFoot=Weight(x,y,466,1093,89,90);
-                b.rearFoot=Weight(x,y,970,1063,94,88);
+                b.lobe=Lobe(x,y);
+                b.belly=Weight(x,y,390,1120,125,150);
                 b.paws=Ease((y-925)/141)*Ease((x-106)/162)*Ease((809-x)/245);
-                // Outward travel is greatest under the pads. Spread the pull
-                // along the whole underside so no seam opens at the ankles.
+                // The underside widens a little when the feet are set apart.
                 b.wing=Ease((y-889)/176)*(2*Ease((x-352)/75)-1)*
                     Ease((x-39)/277)*Ease((883-x)/417);
                 return b;
@@ -68,12 +66,10 @@ namespace NagiDesk
                 x+=b.cheek*(b.x<402?-1:1)*10*f.munch;
                 z+=b.cheek*14*f.munch;
                 if(smile>.55&&b.y>614)y+=b.lip*(b.y-614)*(.36*f.smileMouth+.22*roar-.10);
-                double stride=b.nearFoot-b.farFoot+.56*b.rearFoot;
-                x+=stride*f.step+b.paws*f.reach+b.wing*142*proud+b.rearFoot*(f.extend*.45+38*hero);
-                y+=f.extend*(b.paws+.53*b.rearFoot)-.4*f.step*stride;
-                y-=b.paws*(f.breath*.38+15*proud)+b.rearFoot*14*roar;
-                z-=stride*f.step*.67;
-                if(lifted&&b.y>430)Raise(ref b,ref x,ref y,ref z);
+                x+=b.wing*60*proud;
+                y-=b.paws*(f.breath*.38+15*proud);
+                // No painted feet while the paws are elsewhere. ReoSculpt.cs moves the paws themselves.
+                if(loose)y+=b.belly*sag-b.lobe;
                 return new Point3D(x-627,627-y,z);
             }
 
@@ -99,7 +95,8 @@ namespace NagiDesk
                 tuft=6*Math.Sin(t*3.3)+8*f.flight+6*bounce;
                 curl=18*Math.Sin(t*2.24)+19*hero+12*proud+11*bounce;
                 flutter=15*Math.Sin(t*2.24-1.22)+10*roar*Math.Sin(11*age-.8);
-                Hands(f,t,age);
+                Stand(f,t);
+                Hands(f,t,mood,age);
                 TailTip=f.FacePoint(811,355,0);
             }
 

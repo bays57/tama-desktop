@@ -54,11 +54,12 @@ namespace NagiDesk
             readonly Stopwatch time=new Stopwatch();
             internal bool Accepted,Home;
             internal RoamMode Selection;
-            readonly bool switchToCloud;
+            readonly bool switchToCloud,onFoot;
+            double shownX,shownAt;
 
             internal RoamDialog(Chat host,RoamMode initial,bool failed,bool preview)
             {
-                switchToCloud=host.DragonLook;
+                switchToCloud=host.DragonLook;onFoot=host.Body==Look.Reo;
                 star=new Familiar(switchToCloud?Look.Cloud:host.Body){IsHitTestVisible=false};
                 if(!preview&&host.IsVisible)Owner=host;
                 Title=host.Body.Who+"のお散歩";FontFamily=Face;Topmost=true;ShowInTaskbar=false;
@@ -218,7 +219,8 @@ namespace NagiDesk
                         StrokeDashArray=new DoubleCollection{1.1,3.4}};
                     for(int i=0;i<=120;i++){
                         double phase=Selection==RoamMode.Edge?Math.PI*(i/120.0-.5):Math.PI*i/60;
-                        trail.Points.Add(Track(phase));
+                        // The way of a walker runs under his feet.
+                        trail.Points.Add(Track(phase)+new Vector(0,onFoot&&Selection==RoamMode.Edge?43:0));
                     }
                     route.Children.Add(trail);
                 }
@@ -234,11 +236,14 @@ namespace NagiDesk
             }
             void Pose(double t)
             {
-                double phase=.59*t+.32;
+                bool walking=onFoot&&Selection==RoamMode.Edge;
+                double phase=(walking?.15:.59)*t+.32;
                 Point point=Track(phase);
                 travel.X=point.X-star.Width/2;travel.Y=point.Y-star.Height/2;
                 double rate=Selection==RoamMode.Stay?0:Math.Cos(phase);
                 star.TravelPreview(Math.Abs(rate),rate,Selection==RoamMode.Free?.6*Math.Cos(phase*2):0);
+                star.WalkPreview(walking,walking?(point.X-shownX)/star.Width:0,t-shownAt);
+                shownX=point.X;shownAt=t;
                 star.Animate(t+.64,Selection==RoamMode.Stay?.1:.52*Math.Cos(phase),
                     Selection==RoamMode.Free?-.24*Math.Cos(2*phase):-.05,"idle",t);
             }
