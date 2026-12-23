@@ -223,6 +223,7 @@ namespace NagiDesk
         readonly ScrollViewer scroll=new ScrollViewer();
         readonly TextBox entry=new TextBox();
         readonly ComboBox provider=new ComboBox();
+        readonly Image appIcon=new Image{Source=AppIcon.Picture,Width=44,Height=44,Stretch=Stretch.Uniform};
         readonly TextBlock placeholder;
         readonly ProgressBar meter=new ProgressBar{Minimum=0,Maximum=1,Height=4,Margin=new Thickness(18,0,18,8),
             Foreground=B("#656CB3"),Background=B("#E3E0ED"),BorderThickness=new Thickness(0),Visibility=Visibility.Collapsed};
@@ -279,11 +280,9 @@ namespace NagiDesk
             var title=new DockPanel();
             var header=new Border{Child=title,Background=B(Ink),CornerRadius=new CornerRadius(17,17,0,0),Padding=new Thickness(15,9,10,9)};
             Place(layout,header,Dock.Top);
-            portrait.Width=portrait.Height=44;portrait.Stretch=Stretch.Uniform;
-            RenderOptions.SetBitmapScalingMode(portrait,BitmapScalingMode.HighQuality);
-            Pad(portrait,0,0,6,0);Place(title,portrait,Dock.Left);
-            portrait.Cursor=Cursors.Hand;portrait.ToolTip="姿の設定";
-            portrait.MouseLeftButtonDown+=delegate(object s,MouseButtonEventArgs e){e.Handled=true;OpenLooks();};
+            Pad(appIcon,0,0,6,0);Place(title,appIcon,Dock.Left);
+            appIcon.Cursor=Cursors.Hand;appIcon.ToolTip="姿の設定";
+            appIcon.MouseLeftButtonDown+=delegate(object s,MouseButtonEventArgs e){e.Handled=true;OpenLooks();};
             var close=Btn("×",delegate{RequestHide();},Ink,Page,18);close.ToolTip="会話を閉じる（共有や通話も終了）";Place(title,close,Dock.Right);
             options=Btn("設定",ShowOptions,Ink,Page);options.ToolTip="たまの設定、この会話のメモ・保存・リセット";Place(title,options,Dock.Right);
             hands=Btn("声で話す",ToggleConversation,"#485379",Page);hands.Padding=new Thickness(13,5,13,5);hands.VerticalAlignment=VerticalAlignment.Center;Pad(hands,6,0,3,0);Place(title,hands,Dock.Right);
