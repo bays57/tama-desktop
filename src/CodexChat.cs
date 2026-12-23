@@ -15,7 +15,6 @@ namespace NagiDesk
     internal static class CodexChat
     {
         const string Family="OpenAI.Codex_2p2nqsd0c76g0";
-        const string NoStart="Codex を起動できませんでした。Codex アプリを一度開いてから、もう一度お試しください。";
         internal const string SignIn="Codex に ChatGPT でログインするか、API を選んでください。";
         internal const string LimitReached="Codex の利用枠に達しました。時間をおくか API を選んでください。";
         [DllImport("kernel32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
@@ -45,11 +44,12 @@ namespace NagiDesk
             }catch{}
             return null;
         }
-        // The desktop app keeps a copy per version that any program can run. Windows refuses to run
-        // the packaged original for anyone else, except in older versions of the app.
+        // The packaged program always belongs to the installed version, but Windows refuses to run it on
+        // some PCs. There the desktop app keeps a copy per version, which older versions leave behind too.
         internal static List<string> Locate(string local,string packaged)
         {
             var found=new List<string>();
+            if(packaged!=null)found.Add(packaged);
             try{
                 var root=new DirectoryInfo(Path.Combine(local,"OpenAI","Codex","bin"));
                 var copies=new List<FileInfo>();
@@ -59,23 +59,30 @@ namespace NagiDesk
             }catch(IOException){}catch(UnauthorizedAccessException){}
             string installed=Path.Combine(local,"Programs","OpenAI","Codex","bin","codex.exe");
             if(File.Exists(installed))found.Add(installed);
-            if(packaged!=null)found.Add(packaged);
             return found;
         }
-        // Looked up on every use, because an update can replace all of them while Tama is open.
+        // Looked up on every use, because an update of the desktop app moves them while Tama is open.
         internal static Func<List<string>> Programs=
             ()=>Locate(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),Packaged());
         public static bool Available{get{return Programs().Count>0;}}
 
         internal static Process Launch(string args,string folder,Action<ProcessStartInfo> prepare=null)
         {
+            Exception reason=null;
             foreach(string program in Programs()){
                 var start=StartInfo(program,args,folder);
                 if(prepare!=null)prepare(start);
                 try{return Process.Start(start);}
-                catch(Win32Exception){} // Refused, just replaced or damaged. Try the next copy.
+                catch(Win32Exception e){if(reason==null)reason=e;} // Refused, just replaced or damaged. Try the next one.
             }
-            throw new InvalidOperationException(NoStart);
+            throw NoStart(reason);
+        }
+        // Names the reason, because it can only be seen on the PC where Codex does not start.
+        static InvalidOperationException NoStart(Exception reason)
+        {
+            var windows=reason as Win32Exception;
+            string detail=windows!=null?"（Windows のエラー "+windows.NativeErrorCode+"）":reason!=null?"（"+reason.GetType().Name+"）":"";
+            return new InvalidOperationException("Codex を起動できませんでした"+detail+"。Codex アプリを一度開いてから、もう一度お試しください。");
         }
         static ProcessStartInfo StartInfo(string program,string args,string folder)
         {
@@ -171,9 +178,9 @@ namespace NagiDesk
                 catch(InvalidOperationException e){
                     token.ThrowIfCancellationRequested();
                     if(e.Message.StartsWith("Codex ",StringComparison.Ordinal))throw;
-                    throw new InvalidOperationException(NoStart);
+                    throw NoStart(e);
                 }
-                catch{token.ThrowIfCancellationRequested();throw new InvalidOperationException(NoStart);}
+                catch(Exception e){token.ThrowIfCancellationRequested();throw NoStart(e);}
                 finally{
                     try{if(image!=null)File.Delete(image);}catch{}
                     try{Directory.Delete(folder,false);}catch{}
