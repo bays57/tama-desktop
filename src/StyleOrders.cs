@@ -125,7 +125,7 @@ namespace NagiDesk
             while(heard.Count>0&&!closing){
                 var next=heard.Dequeue();
                 using(var op=new CancellationTokenSource(TimeSpan.FromSeconds(40))){
-                    judging=op;RefreshLink();
+                    judging=op;
                     try{
                         var orders=StyleOrders.Split(profile.Orders);
                         var change=StyleOrders.Read(await judge(next.Connection,next.Key,
@@ -137,7 +137,6 @@ namespace NagiDesk
                     }finally{judging=null;}
                 }
             }
-            if(!closing)RefreshLink();
         }
         void LearnOrders(StyleOrders.Change change)
         {

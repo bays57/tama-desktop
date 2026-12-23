@@ -70,7 +70,7 @@ namespace NagiDesk
                 if(cotton){
                     var worker=new CottonWorker();
                     speech=new DirectSpeech(worker,makeVoice,Fail);
-                    update("state","K わたあめと Codex を準備中…");
+                    update("state","わたあめと Codex を準備中…");
                     worker.PrepareDirect(delegate{voiceReady=true;TryConnect();},Fail);
                 }
                 var start=new ProcessStartInfo(Python,"-I -u \""+Script+"\""){
@@ -201,7 +201,7 @@ namespace NagiDesk
         }
         void Connected(){
             transportReady=true;
-            if(cotton&&!voiceReady)update("state","Codex 接続済み　·　K わたあめを準備中…");
+            if(cotton&&!voiceReady)update("state","Codex 接続済み　·　わたあめを準備中…");
             TryConnect();
         }
         void TryConnect(){
@@ -213,7 +213,7 @@ namespace NagiDesk
                 if(disposed){output.Dispose();return;}
                 Volatile.Write(ref media,output);
                 connected=true;time.Restart();
-                update("connected",cotton?"K わたあめで接続しました。話しかけてください。":"Codex に接続しました。話しかけてください。");
+                update("connected",cotton?"わたあめで接続しました。話しかけてください。":"Codex に接続しました。話しかけてください。");
             }catch{
                 if(output!=null&&media!=output)try{output.Dispose();}catch{}
                 Finish(true,"マイクまたはスピーカーを開けません。Windows の音声設定を確認してください。");
@@ -238,7 +238,7 @@ namespace NagiDesk
             update("meter","");
             if(lastSecond!=now/1000){
                 lastSecond=now/1000;
-                update("state",String.Format(cotton?"Codex　·　K わたあめ　{0:00}:{1:00}　·　Esc で終了":"Codex で通話中　{0:00}:{1:00}　·　Esc で終了",lastSecond/60,lastSecond%60));
+                update("state",String.Format(cotton?"Codex　·　わたあめ　{0:00}:{1:00}　·　Esc で終了":"Codex で通話中　{0:00}:{1:00}　·　Esc で終了",lastSecond/60,lastSecond%60));
             }
             string reason=captions.Tick(now);
             if(reason!=null)Finish(false,reason);

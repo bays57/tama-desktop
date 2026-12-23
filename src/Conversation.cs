@@ -17,18 +17,21 @@ namespace NagiDesk
         {
             bool busy=pending!=null,editable=!busy&&!handsFree&&!listening;
             chatMode.IsEnabled=gameMode.IsEnabled=provider.IsEnabled=key.IsEnabled=keep.IsEnabled=editable;
-            attach.IsEnabled=note.IsEnabled=chip.IsEnabled=logOpen.IsEnabled=editable;
-            logAgain.IsEnabled=editable&&logPath!=null;
+            chip.IsEnabled=editable;attach.IsEnabled=editable&&!LiveMode;
             entry.IsReadOnly=busy||handsFree||LiveMode;
-            if(LiveMode)attach.IsEnabled=false;
+            placeholder.Text=handsFree||LiveMode?"通話中の字幕がここに出ます":watch!=null?"今の場面について聞く…":"たまと話す…";
             mike.IsEnabled=!LiveMode&&!handsFree&&!busy;
-            mike.Content=!handsFree&&(playing||listening)?"停止":"音声入力";
-            sound.IsEnabled=!handsFree&&!LiveMode;
+            if(playing||listening)Mark(mike,StopIcon,listening?"聞き取りを止める":"読み上げを止める");
+            else Mark(mike,MikeIcon,"声で入力する");
+            // Calls start at the top and end at the bottom, where the captions are.
+            hands.Visibility=handsFree||LiveMode?Visibility.Collapsed:Visibility.Visible;
+            hands.IsEnabled=!busy&&!listening;
+            attach.Visibility=mike.Visibility=hands.Visibility;
+            typing.Visibility=LiveMode&&!handsFree?Visibility.Visible:Visibility.Collapsed;
             send.IsEnabled=!listening||handsFree;
-            send.Content=handsFree?"終了":LiveMode?"通話開始":busy?"中止":"送信";
-            hands.Content=handsFree?"通話終了":LiveMode?"通話開始":"声で話す";
-            hands.Background=B(handsFree?"#9A4145":"#485379");
-            hands.IsEnabled=handsFree||(!busy&&!listening);
+            send.Content=handsFree?"通話終了":LiveMode?"通話開始":busy?"中止":"送信";
+            send.Background=B(handsFree?"#9A4145":Accent);
+            send.ToolTip=handsFree?"Esc でも終了できます。":LiveMode||busy?null:"Enter でも送信できます。改行は Shift ＋ Enter です。";
             SharingControls(editable);
             RefreshLink();
         }
@@ -49,7 +52,13 @@ namespace NagiDesk
             ++session;EndDuplex();voice.Stop();handsFree=listening=playing=false;
             Controls();move("idle");SetStatus();
         }
-        void VoiceError(string err){StopWatching();StopAudio();SetStatus(err,true);}
+        void VoiceError(string err)
+        {
+            StopWatching();StopAudio();
+            // A stored key that may have been refused has to be within reach again.
+            if(WithKey&&Regex.IsMatch(err,"API ?キー.*確認")){editKey=true;ShowKey();}
+            SetStatus(err,true);
+        }
         Action<string> ErrorFor(int id)
         {
             return delegate(string error){if(!closing&&id==session)VoiceError(error);};
@@ -83,20 +92,12 @@ namespace NagiDesk
         void ToggleConversation()
         {
             if(handsFree){Pause();return;}
-            if(pending!=null||listening||!Ready())return;
+            if(pending!=null||listening)return;
             CancelSuggestion();StopAudio();
             if(attachment!=null||entry.Text.Length>0){
                 SetStatus("入力中の文と添付を送信するか、外してから始めてください。");return;
             }
-            if(LiveMode||voice is Voice&&LocalMic.Available){CallOptions();return;}
-            string policy=DemoMode?"端末内の定型文で返事をします。":
-                "認識した文を確認なしで "+ProviderName+" に送ります。直近6往復とこの会話のメモも含みます。"+
-                (UseCodex?"Codex の利用枠を使います。":"送信ごとに API 料金がかかります。");
-            if(watch!=null)policy+="\n質問ごとに共有中のゲーム画面も送ります。この音声会話中は自動提案を休み、終了時に共有も止めます。";
-            var answer=MessageBox.Show(this,"マイクで一言ずつ聞き取り、返事を読み上げます。\n"+policy+
-                "\n\n最大10往復です。無言が続くか、「ストップ」と話すと終了します。途中で止めるときは「終了」または Esc を押してください。"+
-                "\n\n音声会話を始めますか？","声で話す　·　"+Mode,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No);
-            if(answer==MessageBoxResult.Yes&&IsVisible&&!closing)StartConversation();
+            CallOptions();
         }
         void StartConversation()
         {
@@ -178,7 +179,7 @@ namespace NagiDesk
                 // Its own clock lets us release the thinking/speaking state normally.
                 string request=Gesture(msg,DragonLook);
                 if(request=="snack")move(request);
-                if(!handsFree&&sound.IsChecked==true)PrepareSpeech();
+                if(!handsFree&&aloud)PrepareSpeech();
                 var a=attachment;
                 var hist=History.ToArray();string result;
                 if(DemoMode){await Task.Delay(260,op.Token);result=Demo.Reply(Mode,hist,msg,a==null?null:a.Name,a==null?null:a.Data,DragonLook);}
@@ -193,7 +194,7 @@ namespace NagiDesk
                 ListenForOrder(hist.Length>0?hist[hist.Length-1]:"",msg);
                 var action=request=="snack"?"idle":request??feeling;
                 if(action==null&&DemoMode&&a==null&&Regex.IsMatch(msg,@"^(?:ほっぺ|マシュマロ|もちもち|しっぽ|肉球)[！!。？?]*$"))action="happy";
-                if(handsFree||sound.IsChecked==true)ReadReply(result,action);
+                if(handsFree||aloud)ReadReply(result,action);
                 else move(action??"chat");
             }catch(GameWindow.BlankFrameException){
                 if(pending!=op||closing)return;

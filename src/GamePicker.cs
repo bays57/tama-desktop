@@ -18,11 +18,13 @@ namespace NagiDesk
             int source=provider.SelectedIndex;
             var picker=new GamePicker(this,false);
             if(picker.ShowDialog()!=true||closing||!IsVisible||WindowState==WindowState.Minimized||
-               mode!=1||source!=provider.SelectedIndex||LiveMode||DemoMode||attachment!=null||
+               source!=provider.SelectedIndex||LiveMode||DemoMode||attachment!=null||
                !CanLink||Sync.Active||!Ready())return;
             if(!picker.Target.IsValid){
                 SetStatus("選んだゲームの状態が変わりました。もう一度選び直してください。",true);return;
             }
+            // Changing the topic would end a call.
+            if(mode!=1&&!inCall)SetMode(1);
             BeginWatching(picker.Target,picker.Coach,picker.Seconds);
         }
 

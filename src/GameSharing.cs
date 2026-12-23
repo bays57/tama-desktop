@@ -13,16 +13,22 @@ namespace NagiDesk
         DispatcherTimer watchTimer;
         CancellationTokenSource suggesting;
         Button shareGame,askGame;
+        Border shareRow;
         readonly TextBlock sharing=Label("",12,"#216258",true);
         bool micReady;
 
-        void BuildGameBar()
+        // The button is always in the same place. The strip below it appears only while sharing.
+        void BuildSharing(DockPanel line,DockPanel dock)
         {
-            shareGame=Btn("画面を一緒に見る",ToggleSharing,"#DBEBE6","#204D48",12);
-            Pad(shareGame,0,0,6,0);Place(gameRow,shareGame,Dock.Left);
-            askGame=Btn("今の場面は？",Submit,Pale,Ink,12);
-            Pad(askGame,0,0,6,0);Place(gameRow,askGame,Dock.Left);
+            shareGame=Btn("画面を一緒に見る",ToggleSharing,"#DBEBE6","#204D48");
+            shareGame.Padding=new Thickness(12,4,12,4);shareGame.MinHeight=32;Place(line,shareGame,Dock.Right);
+            var inner=new DockPanel();
+            shareRow=new Border{CornerRadius=new CornerRadius(10),Padding=new Thickness(12,4,4,4),Background=B("#E3F1EC"),Child=inner};
+            Pad(shareRow,16,0,16,12);Place(dock,shareRow,Dock.Top);
+            askGame=Btn("今の場面は？",Submit,"#FFFFFF",Ink,12);
+            askGame.Padding=new Thickness(12,4,12,4);askGame.MinHeight=32;askGame.ToolTip="いまの画面を送って、気づいたことを聞く";Place(inner,askGame,Dock.Right);
             sharing.TextWrapping=TextWrapping.NoWrap;sharing.TextTrimming=TextTrimming.CharacterEllipsis;
+            Pad(sharing,0,8,8,8);inner.Children.Add(sharing);
         }
 
         void SharingControls(bool editable)
@@ -32,10 +38,10 @@ namespace NagiDesk
             shareGame.Background=B(on?"#9A4145":"#DBEBE6");shareGame.Foreground=B(on?Page:"#204D48");
             shareGame.ToolTip=on?"画面共有と進行中の通話・送信を止めます（Esc）":"ゲームを選び、いまの画面を見ながら相談・自動提案";
             shareGame.IsEnabled=on||editable;
-            logOpen.Visibility=logAgain.Visibility=on?Visibility.Collapsed:Visibility.Visible;
-            askGame.Visibility=on&&!handsFree?Visibility.Visible:Visibility.Collapsed;
+            shareGame.Visibility=LiveMode?Visibility.Collapsed:Visibility.Visible;
+            shareRow.Visibility=on?Visibility.Visible:Visibility.Collapsed;
+            askGame.Visibility=handsFree?Visibility.Collapsed:Visibility.Visible;
             askGame.IsEnabled=editable&&entry.Text.Length==0;
-            sharing.Visibility=on?Visibility.Visible:Visibility.Collapsed;
             if(on){
                 attach.IsEnabled=key.IsEnabled=keep.IsEnabled=false;
                 RefreshSharing();
@@ -46,7 +52,7 @@ namespace NagiDesk
         {
             if(watch==null)return;
             string state=suggesting!=null?"考え中":!watch.Automatic?"相談のみ":
-                !watch.Foreground()?"ゲーム待ち":handsFree&&!inCall?"音声相談中":"自動 "+watch.Sent+"/"+GameWatch.AutoLimit;
+                !watch.Foreground()?"ゲーム待ち":handsFree&&!inCall?"音声相談中":"自動提案 "+watch.Sent+"/"+GameWatch.AutoLimit;
             sharing.Text="● "+state+" · "+watch.AppName;
             sharing.ToolTip="共有中　"+watch.AppName+"　·　"+(watch.Coach?"プレイの改善":"ゲームの改善")+
                 (watch.Seconds==0?"　·　相談のみ":"　·　自動送信 "+watch.Sent+" / "+GameWatch.AutoLimit+"（最短 "+watch.Seconds+" 秒間隔）")+
@@ -56,8 +62,8 @@ namespace NagiDesk
         void ToggleSharing()
         {
             if(watch!=null){Pause();SetStatus("画面共有を終了しました。");return;}
-            if(mode!=1||LiveMode||handsFree||listening||pending!=null||closing)return;
-            if(DemoMode){SetStatus("画面を見るには、上の接続先で Astra · Codex か画像対応の API を選んでください。");return;}
+            if(LiveMode||handsFree||listening||pending!=null||closing)return;
+            if(DemoMode){SetStatus("画面を見るには、上の「たま」の下にある接続先で、Codex か API を選んでください。");return;}
             if(attachment!=null){SetStatus("添付を送るか外してから、ゲームを選んでください。");return;}
             if(!Ready())return;
             StopAudio();StopLink();PickGame();
@@ -79,7 +85,6 @@ namespace NagiDesk
                 watchTimer.Tick+=async delegate{await WatchTick();};
             }
             watchTimer.Start();
-            placeholder.Text="今の場面について聞く…";
             Controls();
             SetStatus(selected.Automatic?"ゲームに戻ると、変化を見て提案します。声での相談は「声で話す」から。":
                 "相談するときだけ画面を送ります。「声で話す」でも相談できます。");
@@ -91,7 +96,6 @@ namespace NagiDesk
             if(watch==null)return;
             watchTimer.Stop();watch.Stop();watch=null;
             CancelSuggestion();
-            placeholder.Text="たまと話す…";
         }
 
         void CancelSuggestion()
@@ -139,7 +143,7 @@ namespace NagiDesk
                             current=new LocalAnswer{Completed=true,Automatic=true,Answer=result,Action=action};
                             current.Stop.Dispose();
                             current.Buffer.Append(result);Slice(current,true);
-                        }else if(sound.IsChecked==true)ReadReply(result,action);
+                        }else if(aloud)ReadReply(result,action);
                         else move(action??"chat");
                     }catch(Exception){
                         if(!op.IsCancellationRequested)throw;

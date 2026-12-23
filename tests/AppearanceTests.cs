@@ -38,7 +38,7 @@ namespace NagiDesk
             Action<bool,string> check=AppearanceTests.Check;
             provider.SelectedIndex=3;
             var voiceBefore=chosenStyle;
-            string previous=persona,lookBefore=epithet.Text;
+            string previous=persona,lookBefore=LookName;
             var priorImage=portrait.Source;
             entry.Text="今の案をメモする";
             History.Add("質問");History.Add("答え");
@@ -46,10 +46,10 @@ namespace NagiDesk
             LookChanged+=value=>{check(value==dragon,"callback");callbacks++;};
             var cancel=new LookDialog(this,true);
             cancel.Choose(dragon,false);
-            check(callbacks==0&&DragonLook!=dragon&&epithet.Text==lookBefore&&persona==previous,"cancel");
+            check(callbacks==0&&DragonLook!=dragon&&LookName==lookBefore&&persona==previous,"cancel");
             var apply=new LookDialog(this,true);
             apply.Choose(dragon,true);
-            check(DragonLook==dragon&&callbacks==1&&epithet.Text!=lookBefore&&portrait.Source!=priorImage,"apply");
+            check(DragonLook==dragon&&callbacks==1&&LookName!=lookBefore&&portrait.Source!=priorImage,"apply");
             check(persona.Contains("青晶の竜")==dragon&&persona.Contains("星雲の子")!=dragon,"new appearance");
             check(persona.Contains("「僕」")&&persona.Contains("ゲーム")&&persona.Contains("真顔で冗談"),"same character");
             check(History.Count==2&&History[0]=="質問"&&entry.Text=="今の案をメモする"&&voiceBefore==chosenStyle,"keep current conversation");
