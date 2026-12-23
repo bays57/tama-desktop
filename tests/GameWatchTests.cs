@@ -177,6 +177,7 @@ namespace NagiDesk
             game.Pending.SetResult("late");await auto;
             VerifyWatch(audio.Done==null&&History.Count==before+6,"no late speech");
             await TestCallSharing(audio);
+            await TestClosed(audio);
             before=History.Count-6;
 
             game=new GameWatchTests.Game();SelectTestGame(game.Select());
@@ -219,9 +220,9 @@ namespace NagiDesk
             VerifyWatch(CanShare,"ready to share");
             listening=true;VerifyWatch(!CanShare,"not while dictating");
             ++session;inCall=handsFree=true;Controls();LocalEvent("listening","");
-            VerifyWatch(shareGame.IsEnabled&&TimeUp(lastSound+90000)&&!TimeUp(lastSound+89000),"sharing can join a silent-limited call");
+            VerifyWatch(shareGame.IsEnabled&&TimeUp(lastSound+90000,true)&&!TimeUp(lastSound+89000,true),"sharing can join a silent-limited call");
             SelectTestGame(game.Select());
-            VerifyWatch(inCall&&shareGame.IsEnabled&&!TimeUp(lastSound+600000)&&TimeUp(1800000),"quiet players keep the call");
+            VerifyWatch(inCall&&shareGame.IsEnabled&&!TimeUp(lastSound+600000,true)&&TimeUp(1800000,true),"quiet players keep the call");
 
             LocalEvent("speech","");LocalEvent("text","これ何？");
             await UntilWatch(()=>playing);
@@ -236,7 +237,7 @@ namespace NagiDesk
 
             ToggleSharing();
             VerifyWatch(watch==null&&!watchTimer.IsEnabled&&inCall&&!playing&&CanShare&&shareGame.IsEnabled&&
-                status.Text.Contains("通話は続いています")&&TimeUp(lastSound+90000),"sharing stops, the call goes on with its silence limit");
+                status.Text.Contains("通話は続いています")&&TimeUp(lastSound+90000,true),"sharing stops, the call goes on with its silence limit");
 
             SelectTestGame(game.Select());game.Valid=false;await WatchTick();
             VerifyWatch(watch==null&&inCall&&audio.Spoken.StartsWith("画面の共有が止まった"),"losing the game is said and does not hang up");
@@ -245,6 +246,59 @@ namespace NagiDesk
             Pause();
             VerifyWatch(!inCall&&History.Count%2==0,"hang up");
             History.Clear();SetMode(1);
+        }
+
+        // A call goes on without this window. What needs the window stops.
+        async Task TestClosed(GameWatchTests.Audio audio)
+        {
+            SetMode(0);
+            VerifyWatch(CallLabel==null&&Pose=="idle","nothing to show without a call");
+            ++session;inCall=handsFree=listening=true;Controls();
+            VerifyWatch(CallLabel=="通話の準備中…","not listening yet");
+            LocalEvent("listening","");
+            VerifyWatch(CallLabel=="● 通話中","microphone on");
+            var game=new GameWatchTests.Game{Ms=5000};SelectTestGame(game.Select());
+            Hide();
+            VerifyWatch(!OnScreen&&inCall&&watch!=null&&CallLabel=="● 通話中 · 共有中","closing keeps the call and the picture");
+            LocalEvent("speech","");LocalEvent("text","これ何？");
+            VerifyWatch(Pose=="think","thinking");
+            await UntilWatch(()=>playing);
+            VerifyWatch(game.Calls==1&&game.Last.Picture!=null&&Pose=="speak","answers about the picture");
+            audio.Done();
+            VerifyWatch(Pose=="listen"&&History.Count==2,"back to listening");
+            game.Ms+=31000;game.Color=Color.Red;game.Response="足場の縁に色を付けてみよう。";await WatchTick();
+            VerifyWatch(game.Calls==2&&audio.Spoken==game.Response&&History.Count==4,"suggestions go on");
+            audio.Done();
+            EndSharing("画面共有を終了しました。");
+            VerifyWatch(inCall&&!TimeUp(lastSound+600000,false)&&TimeUp(lastSound+90000,true)&&TimeUp(1800000,false),
+                "silence counts only in front, the whole call is still limited");
+            audio.Spoken=null;LocalEvent("text","ストップ");
+            VerifyWatch(!inCall&&News==null&&audio.Spoken==null&&CallLabel==null,"stopped by voice without a notice");
+
+            Show();++session;inCall=handsFree=listening=true;Controls();LocalEvent("listening","");
+            Hide();VoiceError("音声認識が応答しません。");
+            VerifyWatch(!inCall&&News=="通話が終了しました"&&playing&&audio.Spoken.StartsWith("ごめん、通話が切れ"),"a lost call is said and stays on the pet");
+            audio.Done();
+            VerifyWatch(!playing&&News!=null&&status.Text.StartsWith("音声認識"),"the reason waits in the window");
+            Show();VerifyWatch(OnScreen&&News==null,"seen");
+            ++session;inCall=handsFree=listening=true;Controls();Hide();audio.Spoken=null;
+            EndCall("画面をロックしたので、通話を終了しました。");
+            VerifyWatch(!handsFree&&News!=null&&audio.Spoken==null&&status.Text.StartsWith("画面をロック"),"locked PC");
+            EndCall("");VerifyWatch(status.Text.StartsWith("画面をロック"),"only a call can be ended");
+
+            Show();listening=dictation=true;Hide();
+            VerifyWatch(!listening&&!dictation,"dictation needs the window");
+            Show();SelectTestGame(game.Select());Hide();
+            VerifyWatch(watch==null,"sharing without a call needs the window");
+            Show();History.Clear();
+            initializing=true;provider.SelectedIndex=0;initializing=false;SetMode(0);
+            entry.Text="こんにちは";Submit();Hide();
+            VerifyWatch(pending!=null,"a reply on its way is not thrown away");
+            await UntilWatch(()=>pending==null);
+            VerifyWatch(History.Count==2&&News=="返事が届きました","the pet tells about it");
+            Show();VerifyWatch(News==null,"read");
+            History.Clear();
+            initializing=true;provider.SelectedIndex=1;initializing=false;SetMode(1);key.Password="local-fixture";
         }
     }
 }

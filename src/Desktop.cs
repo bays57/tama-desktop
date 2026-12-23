@@ -32,7 +32,7 @@ namespace NagiDesk
         Point first;
         bool held,dragging,quitting,mirrored;
         string mood="idle";
-        bool hadLink;
+        int showing;
         double snackAt=-1;
         bool Eating {get{return snackAt>=0;}}
         public string Mood { get {return Eating?"snack":mood;} }
@@ -49,6 +49,7 @@ namespace NagiDesk
                 Padding=new Thickness(13,4,13,4),CornerRadius=new CornerRadius(15),HorizontalAlignment=HorizontalAlignment.Center,
                 VerticalAlignment=VerticalAlignment.Center,Child=Chat.Label("クリックで話す",12,"#343D67",true)};
             hint.MouseLeftButtonDown+=delegate{ ToggleChat(); };
+            hint.MouseRightButtonUp+=delegate(object o,MouseButtonEventArgs e){ShowMenu();e.Handled=true;};
             hint.Cursor=Cursors.Hand; root.Children.Add(hint);Grid.SetRow(pet,1);root.Children.Add(pet);Content=root;
             var work=SystemParameters.WorkArea;
             Left=work.Right-Width-22; Top=work.Bottom-Height-14;
@@ -105,8 +106,10 @@ namespace NagiDesk
             Loaded+=delegate{StartFrames();};
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=DisplayChanged;
             SystemParameters.StaticPropertyChanged+=WorkAreaChanged;
+            Microsoft.Win32.SystemEvents.SessionSwitch+=SessionChanged;
             Closed+=delegate{
                 quitting=true;timer.Stop();
+                Microsoft.Win32.SystemEvents.SessionSwitch-=SessionChanged;
                 Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=DisplayChanged;
                 SystemParameters.StaticPropertyChanged-=WorkAreaChanged;
                 FlushLayout();chat.Finish();
@@ -132,6 +135,7 @@ namespace NagiDesk
             var menu=new Forms.ContextMenuStrip();
             menu.Items.Add("たまを呼び戻す",null,delegate{Recall();});
             menu.Items.Add("会話を開く",null,delegate{RecallChat();});
+            var end=menu.Items.Add("通話を終了",null,delegate{chat.Pause();});
             var settings=new Forms.ToolStripMenuItem("設定");menu.Items.Add(settings);
             var character=settings.DropDownItems.Add("人格設定…",null,delegate{ShowPersonality();});
             settings.DropDownItems.Add("姿の設定…",null,delegate{ShowLooks();});
@@ -144,7 +148,7 @@ namespace NagiDesk
             menu.Items.Add("終了",null,delegate{Quit();});
             menu.Opening+=delegate{
                 character.Enabled=chat.CanEditPersonality;roam.Enabled=chat.ReadyToMove;
-                stop.Visible=Roams;unlink.Visible=chat.Sync.Active;
+                stop.Visible=Roams;unlink.Visible=chat.Sync.Active;end.Visible=chat.OnCall;
                 menuOpen=true;
             };
             menu.Closed+=delegate{menuOpen=false;};
@@ -154,10 +158,11 @@ namespace NagiDesk
         ContextMenu PetMenu()
         {
             var menu=Menus.Create();
-            menu.Items.Add(Menus.Item(ChatOpen?"会話を閉じる":"たまと話す",ToggleChat));
+            menu.Items.Add(Menus.Item(ChatOpen?"会話画面を閉じる":chat.OnCall?"会話画面を開く":"たまと話す",ToggleChat));
+            if(chat.OnCall)menu.Items.Add(Menus.Item("通話を終了",chat.Pause));
             if(!chat.DragonLook)menu.Items.Add(Menus.Item("おやつをあげる",delegate{Motion("snack");},!Eating));
             menu.Items.Add(ActMenu());
-            menu.Items.Add(Menus.Item(mood=="sleep"?"起こす":"おやすみ",delegate{bool waking=mood=="sleep";chat.StopLink();CloseChat();Motion(waking?"nod":"sleep");}));
+            menu.Items.Add(Menus.Item(mood=="sleep"?"起こす":"おやすみ",delegate{bool waking=mood=="sleep";chat.StopLink();chat.Pause();CloseChat();Motion(waking?"nod":"sleep");}));
             if(Roams)menu.Items.Add(Menus.Item("ここで止まる",delegate{chat.ApplyRoam(RoamMode.Stay,false);}));
             if(chat.Sync.Active)menu.Items.Add(Menus.Item("Codex 音声連携を解除",chat.StopLink));
             menu.Items.Add(Menus.Line());
@@ -306,6 +311,12 @@ namespace NagiDesk
         {
             if(e.PropertyName=="WorkArea")DisplayChanged(sender,e);
         }
+        // The caller has left. With the chat closed, a call would otherwise listen on for up to half an hour.
+        void SessionChanged(object sender,Microsoft.Win32.SessionSwitchEventArgs e)
+        {
+            if(e.Reason==Microsoft.Win32.SessionSwitchReason.SessionLock&&!Dispatcher.HasShutdownStarted)
+                Dispatcher.BeginInvoke(new Action(delegate{if(!quitting)chat.EndCall("画面をロックしたので、通話を終了しました。");}));
+        }
         void EndDrag(bool released)
         {
             if(!held)return;
@@ -407,26 +418,12 @@ namespace NagiDesk
             double t=clock.Elapsed.TotalSeconds;
             FinishSnack(t);
             if(saveAt>0&&t>=saveAt)FlushLayout();
-            if(t>until&&until>0)Motion("idle");
+            if(t>until&&until>0)Motion(chat.Pose);
             var sync=chat.Sync;
             if(sync.Active)chat.TickLink();
-            if(hadLink!=sync.Active){
-                hadLink=sync.Active;
-                if(!hadLink)hint.ToolTip=null;
-                tray.Text=hadLink?"たま 1.10.7  •  Codex 音声連携中":"たま 1.10.7  •  左クリックで呼び戻す";
-                ((TextBlock)hint.Child).Text=hadLink?"Codex 連携中":"クリックで話す";
-                if(!ChatOpen){hint.Visibility=Visibility.Visible;seenTime=t;}
-            }
-            if(sync.Enabled&&!ChatOpen){
-                var caption=(TextBlock)hint.Child;
-                string label=sync.Connected?"Codex 連携中":"Codex 音声待ち";
-                if(caption.Text!=label)caption.Text=label;
-                var labelTip=sync.Status+"　·　右クリックで解除";
-                if((hint.ToolTip as string)!=labelTip)hint.ToolTip=labelTip;
-            }
+            ShowHint(t);
             var p=MousePoint();
             AdvanceRoam(p,t);
-            if(hint.IsVisible&&t-seenTime>9)hint.Visibility=Visibility.Hidden;
             double dx=Bound((p.X-Left-Width/2)/325)-x,dy=Bound((p.Y-Top-Height*.45)/275)-y;
             bool speech=sync.Active&&(sync.Previewing||sync.Pose.State=="voicing"||sync.Pose.State=="settling");
             timer.SetInterval(FrameInterval(t,speech,Math.Abs(dx)+Math.Abs(dy)>.055));
@@ -437,6 +434,31 @@ namespace NagiDesk
             else if(sync.Active&&(mood=="idle"||sync.Previewing))
                 actor.Animate(t,x,y,sync.Pose.State,sync.Pose.Age,sync.Pose.Mouth);
             else actor.Animate(t,x,y,mood=="speak"&&chat.Mouth>=0?"voicing":mood,t-since,chat.Mouth);
+        }
+        // The label over the pet. While the chat is closed it stays there for a call, because nothing else shows
+        // that the microphone is on, and for news. Anything else is shown for a moment.
+        void ShowHint(double t)
+        {
+            const int Link=1,News=2,Call=3;
+            var sync=chat.Sync;
+            string call=chat.CallLabel,news=chat.News;
+            int now=call!=null?Call:news!=null?News:sync.Active?Link:0;
+            var caption=(TextBlock)hint.Child;
+            if(now!=showing){
+                showing=now;
+                hint.Background=Chat.B(now==Call?"#E3F1EC":"#FFFEF8");hint.BorderBrush=Chat.B(now==Call?"#8FBFB0":"#CBC9DA");
+                caption.Foreground=Chat.B(now==Call?"#216258":"#343D67");
+                hint.Visibility=Visibility.Visible;seenTime=t;
+            }
+            string label=call??news??(!sync.Active?"クリックで話す":sync.Enabled&&!sync.Connected?"Codex 音声待ち":"Codex 連携中");
+            if(caption.Text!=label)caption.Text=label;
+            string tip=now==Call?"クリックで会話画面を開く\n右クリックで通話を終了":now==News?"クリックで会話画面を開く":
+                sync.Enabled?sync.Status+"　·　右クリックで解除":null;
+            if((hint.ToolTip as string)!=tip)hint.ToolTip=tip;
+            string place=now==Call?"たま 1.10.7  •  通話中":sync.Active?"たま 1.10.7  •  Codex 音声連携中":"たま 1.10.7  •  左クリックで呼び戻す";
+            if(tray!=null&&tray.Text!=place)tray.Text=place;
+            if(ChatOpen||now<News&&t-seenTime>9)hint.Visibility=Visibility.Hidden;
+            else if(now>=News)hint.Visibility=Visibility.Visible;
         }
         static double Bound(double q){return Math.Max(-1,Math.Min(q,1));}
         public void Motion(string state)
@@ -467,12 +489,13 @@ namespace NagiDesk
             if(quitting)return;
             EndDrag(false);planner.Reset(5);PlacePet(true);
             if(!IsVisible)Show();
-            StartFrames();Activate();pet.Focus();Motion("nod");hint.Visibility=ChatOpen?Visibility.Hidden:Visibility.Visible;
+            StartFrames();Activate();pet.Focus();if(!chat.OnCall)Motion("nod");hint.Visibility=ChatOpen?Visibility.Hidden:Visibility.Visible;
             seenTime=clock.Elapsed.TotalSeconds;
         }
         internal void RecallChat(){if(!quitting){Recall();OpenChat();}}
         internal void OpenLinked(){OpenChat();chat.EnableLink();}
-        void Park(){snackAt=-1;EndDrag(false);FlushLayout();chat.StopLink();CloseChat();Hide();timer.Stop();}
+        // Out of sight, nothing would show that a call goes on.
+        void Park(){snackAt=-1;EndDrag(false);FlushLayout();chat.StopLink();chat.Pause();CloseChat();Hide();timer.Stop();}
         bool ChatOpen{get{return chat.IsVisible&&chat.WindowState!=WindowState.Minimized;}}
         void ToggleChat(){if(ChatOpen)CloseChat();else OpenChat();}
         public void OpenChat()
@@ -482,13 +505,13 @@ namespace NagiDesk
             hint.Visibility=Visibility.Hidden;
             MoveChat(WorkArea(PetScreen()));
             if(chat.WindowState==WindowState.Minimized)chat.WindowState=WindowState.Normal;
-            if(!chat.IsVisible){Motion("nod");chat.Topmost=Topmost;chat.Show();}
+            if(!chat.IsVisible){if(!chat.OnCall)Motion("nod");chat.Topmost=Topmost;chat.Show();}
             chat.Activate();
             Dispatcher.BeginInvoke(DispatcherPriority.Input,new Action(chat.FocusEntry));
         }
         void CloseChat()
         {
-            if(chat.IsVisible){chat.Pause();chat.Hide();}
+            if(chat.IsVisible)chat.Hide();
         }
         public void Quit(){if(!quitting)Close();}
     }

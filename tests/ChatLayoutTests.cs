@@ -39,7 +39,9 @@ namespace NagiDesk
                 chat.CheckControls();
                 chat.CheckKeyRow();
                 chat.CheckCallWay(voice);
-                new Desktop(chat).CheckMenus();
+                var pet=new Desktop(chat);
+                pet.CheckMenus();
+                pet.CheckCall();
                 chat.CheckReadAloud(id);
                 Console.WriteLine("PASS: chat controls by state, API key row, call choices, settings and pet menus.");
                 return 0;
@@ -76,12 +78,13 @@ namespace NagiDesk
 
             ++session;inCall=handsFree=listening=true;Controls();
             Check(!Shown(hands)&&!Shown(attach)&&!Shown(mike)&&!Shown(typing)&&send.IsEnabled&&(string)send.Content=="通話終了","one way to end a call");
+            Check(((string)shut.ToolTip).Contains("通話は続きます"),"closing is not hanging up");
             var menu=Options();
             foreach(string name in new[]{"人格設定","声の設定","お散歩の設定","返事を読み上げる","この会話のメモ","この会話をリセット"})
                 Check(!ChatLayoutTests.Find(menu,name).IsEnabled,"unavailable in a call: "+name);
             Check(inCall&&handsFree&&ChatLayoutTests.Find(menu,"姿の設定").IsEnabled,"the menu keeps the call");
             SendOrStop();
-            Check(!inCall&&Shown(hands)&&(string)send.Content=="送信","after a call");
+            Check(!inCall&&Shown(hands)&&(string)send.Content=="送信"&&(string)shut.ToolTip=="会話画面を閉じる","after a call");
 
             provider.SelectedIndex=3;provider.SelectedIndex=5;
             Check(!Shown(hands)&&!Shown(attach)&&!Shown(shareGame)&&Shown(typing)&&(string)send.Content=="通話開始","voice-only connection");
@@ -125,6 +128,9 @@ namespace NagiDesk
             Pause();
         }
 
+        // No microphone or voice engine.
+        internal void PretendCall(){++session;inCall=handsFree=listening=true;Controls();LocalEvent("listening","");}
+
         internal void CheckReadAloud(string id)
         {
             var item=ChatLayoutTests.Find(Options(),"返事を読み上げる");
@@ -141,7 +147,7 @@ namespace NagiDesk
     internal sealed partial class Desktop
     {
         // Menus only: no tray icon, window position or input devices.
-        internal Desktop(Chat host){chat=host;actor=new Familiar(host.DragonLook);hint=new Border();}
+        internal Desktop(Chat host){chat=host;actor=new Familiar(host.DragonLook);hint=new Border{Child=Chat.Label("クリックで話す",12,"#343D67",true)};}
         internal void CheckMenus()
         {
             Action<bool,string> check=ChatLayoutTests.Check;
@@ -157,8 +163,40 @@ namespace NagiDesk
                 foreach(Forms.ToolStripItem item in tray.Items)names.Add(item.Text);
                 var group=(Forms.ToolStripMenuItem)tray.Items[names.IndexOf("設定")];
                 check(group.DropDownItems.Cast<Forms.ToolStripItem>().Select(item=>item.Text).SequenceEqual(settings),"settings of the tray");
-                check(names.Contains("たまを呼び戻す")&&names.Contains("終了"),"tray");
+                check(names.Contains("たまを呼び戻す")&&names.Contains("通話を終了")&&names.Contains("終了"),"tray");
             }
+        }
+
+        // With the chat closed, the pet shows the call and can end it.
+        internal void CheckCall()
+        {
+            Action<bool,string> check=ChatLayoutTests.Check;
+            var caption=(TextBlock)hint.Child;
+            Func<string,MenuItem> find=name=>ChatLayoutTests.Find(PetMenu(),name);
+            chat.ShowInTaskbar=chat.ShowActivated=chat.Topmost=false;chat.Opacity=0;
+            chat.Show();CloseChat(); // Earlier checks left news behind.
+            ShowHint(1);check(ChatLayoutTests.Shown(hint)&&caption.Text=="クリックで話す","greeting");
+            ShowHint(10);check(!ChatLayoutTests.Shown(hint),"greeting ends");
+            check(find("たまと話す")!=null&&find("通話を終了")==null,"no call");
+
+            chat.Show();chat.PretendCall();ShowHint(11);
+            check(ChatOpen&&!ChatLayoutTests.Shown(hint)&&find("会話画面を閉じる")!=null&&find("通話を終了")!=null,"call with the chat open");
+            ToggleChat();ShowHint(12);
+            check(!ChatOpen&&chat.OnCall&&ChatLayoutTests.Shown(hint)&&caption.Text=="● 通話中","closing the chat keeps the call");
+            ShowHint(1800);
+            check(ChatLayoutTests.Shown(hint)&&((string)hint.ToolTip).Contains("通話を終了")&&find("会話画面を開く")!=null,"shown for as long as it lasts");
+            find("通話を終了").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));ShowHint(1801);
+            check(!chat.OnCall&&ChatLayoutTests.Shown(hint)&&caption.Text=="クリックで話す"&&hint.ToolTip==null,"ended from the menu");
+            ShowHint(1811);check(!ChatLayoutTests.Shown(hint),"back to normal");
+
+            chat.PretendCall();chat.EndCall("終了");ShowHint(1812);ShowHint(1900);
+            check(ChatLayoutTests.Shown(hint)&&caption.Text=="通話が終了しました","a call that ended by itself stays until it is seen");
+            chat.Show();ShowHint(1901);check(!ChatLayoutTests.Shown(hint)&&chat.News==null,"seen");
+
+            chat.PretendCall();find("おやすみ").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            check(!chat.OnCall&&!ChatOpen&&mood=="sleep","good night ends the call");
+            chat.Show();chat.PretendCall();Park();
+            check(!chat.OnCall&&!ChatOpen,"no hidden call in the tray");
         }
     }
 }

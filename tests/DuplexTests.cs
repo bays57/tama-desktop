@@ -137,6 +137,15 @@ namespace NagiDesk
             count=History.Count;
             LocalEvent("text","sk-" + "proj-EXAMPLE0123456789");
             DuplexCheck(!inCall&&current==null&&History.Count==count,"API-key guard");
+            DuplexCheck(playing&&audio.Done!=null,"a call that ended by itself is announced");
+            audio.FinishPhrase();
+            DuplexCheck(!playing&&mood()=="idle","after the notice");
+            StartFakeCall();
+            LiveEvent("end","通話開始から30分が経ったので終了しました。");
+            DuplexCheck(!inCall&&playing&&status.Text.Contains("30分"),"time limit of a voice-only call");
+            Pause();StartFakeCall();
+            LiveEvent("end",LiveCaptions.Asked);
+            DuplexCheck(!inCall&&!playing&&audio.Done==null,"no notice when the caller asked");
             StartFakeCall();
             LiveEvent("input","たま、おやつどうぞ");
             LiveEvent("output","おやつどうぞ");
