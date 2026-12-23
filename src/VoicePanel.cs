@@ -24,6 +24,21 @@ namespace NagiDesk
             finally{voiceDialog=null;FocusEntry();}
         }
 
+        // Some choices make a dialog grow. Keep its footer reachable on the monitor where it was opened.
+        static void KeepOnScreen(Window win)
+        {
+            win.SizeChanged+=delegate(object sender,SizeChangedEventArgs e){
+                if(!win.IsVisible||!e.HeightChanged||Double.IsNaN(win.Top))return;
+                var source=PresentationSource.FromVisual(win) as System.Windows.Interop.HwndSource;
+                if(source==null||source.CompositionTarget==null)return;
+                var area=System.Windows.Forms.Screen.FromHandle(source.Handle).WorkingArea;
+                var scale=source.CompositionTarget.TransformFromDevice.M22;
+                win.MaxHeight=area.Height*scale;
+                double y=Math.Max(area.Top*scale,Math.Min(win.Top,area.Bottom*scale-e.NewSize.Height));
+                if(Math.Abs(y-win.Top)>.5)win.Top=y;
+            };
+        }
+
         // The standalone gallery has no owner, desktop overlay, microphone or account controls.
         internal void ShowAuditions(){new VoiceDialog(this,false,true).ShowDialog();}
 
@@ -63,18 +78,7 @@ namespace NagiDesk
                 Width=Math.Min(652,SystemParameters.WorkArea.Width);
                 MaxHeight=SystemParameters.WorkArea.Height;
                 SizeToContent=SizeToContent.Height;
-                // Switching from K to the six native voices grows this dialog.
-                // Keep its footer reachable on the monitor where it was opened.
-                SizeChanged+=delegate(object sender,SizeChangedEventArgs e){
-                    if(!IsVisible||!e.HeightChanged||Double.IsNaN(Top))return;
-                    var source=PresentationSource.FromVisual(this) as System.Windows.Interop.HwndSource;
-                    if(source==null||source.CompositionTarget==null)return;
-                    var area=System.Windows.Forms.Screen.FromHandle(source.Handle).WorkingArea;
-                    var scale=source.CompositionTarget.TransformFromDevice.M22;
-                    MaxHeight=area.Height*scale;
-                    double y=Math.Max(area.Top*scale,Math.Min(Top,area.Bottom*scale-e.NewSize.Height));
-                    if(Math.Abs(y-Top)>.5)Top=y;
-                };
+                KeepOnScreen(this);
                 ResizeMode=ResizeMode.NoResize;WindowStyle=WindowStyle.None;
                 Topmost=!galleryOnly&&owner.Topmost;Background=Brushes.Transparent;AllowsTransparency=true;UseLayoutRounding=true;
                 var layout=new DockPanel();
@@ -170,11 +174,7 @@ namespace NagiDesk
                 var text=new StackPanel();
                 var line=new StackPanel{Orientation=Orientation.Horizontal};
                 var name=Label(item.Name,15,Ink,true);line.Children.Add(name);
-                string variant=index<2?"A＋B":index==2?"A":index==3?"B":index==4?"C":"標準";
-                var badge=new Border{CornerRadius=new CornerRadius(5),Padding=new Thickness(6,1,6,1),
-                    Background=B(index<2?"#F7E6D0":"#EDECF4"),Child=Label(variant,11,index<2?"#86512D":Muted,true)};
-                Pad(badge,9,1,9,0);line.Children.Add(badge);
-                line.Children.Add(Label(VoiceStyle.Display(item.Base),12,Muted));
+                var shared=Label("共通音声　"+VoiceStyle.Display(item.Base),12,Muted);Pad(shared,11,1,0,0);line.Children.Add(shared);
                 text.Children.Add(line);
                 var desc=Label(item.Description,12,Muted);Pad(desc,0,3,3,0);text.Children.Add(desc);row.Children.Add(text);
                 var card=new Border{CornerRadius=new CornerRadius(11),BorderThickness=new Thickness(1.3),Cursor=Cursors.Hand,
@@ -210,11 +210,11 @@ namespace NagiDesk
                 nativePage.Visibility=directK?Visibility.Collapsed:Visibility.Visible;
                 cottonPage.Visibility=directK?Visibility.Visible:Visibility.Collapsed;
                 if(directTab){
-                    saved.Text=directK?"直接通話　K わたあめ   ·   この PC で合成":
+                    saved.Text=directK?"直接通話　わたあめ   ·   この PC で合成":
                         "直接通話の設定　"+host.chosenStyle.Name+"   ·   共通音声　"+Current;
                     cottonListen.Content=audibleDesign==null?"▶  試聴":"■  停止";
                     cottonStatus.Foreground=B(Muted);
-                    cottonStatus.Text="試聴は収録済みの見本です。K を選んでも ChatGPT の共通音声や通常の読み上げ設定は変わりません。";
+                    cottonStatus.Text="試聴は収録済みの見本です。わたあめを選んでも、ChatGPT の共通音声やふだんの返事の声は変わりません。";
                 }
                 RefreshGallery();
                 for(int i=0;i<cards.Length;i++){
@@ -299,7 +299,7 @@ namespace NagiDesk
                         account=await CodexVoices.ChangeAsync(account.Selected,item.Base);
                         changed=changeBase;
                     }
-                    persist(item);host.chosenStyle=item;host.RefreshLink();
+                    persist(item);host.chosenStyle=item;
                     host.SetStatus("直接通話の声を「"+item.Name+"」にしました。"+(shared?"":"共通音声はそのままです。"));
                 }catch(Exception ex){
                     writing=busy=false;Refresh();

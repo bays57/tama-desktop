@@ -195,8 +195,8 @@ namespace NagiDesk
 
         private void SpeakCotton(long id,string text,Action started,Action finished,Action<string> error)
         {
-            const string problem="K の音声を作れませんでした。声の設定で音声エンジンを確認してください。";
-            const string output="K の音声を再生できません。Windows の出力先を確認してください。";
+            const string problem="わたあめの音声を作れませんでした。声の設定で音声エンジンを確認してください。";
+            const string output="わたあめの音声を再生できません。Windows の出力先を確認してください。";
             if (Brain.LooksLikeApiKey(text)) {
                 Complete(id,()=>error("API キーらしき文字列が含まれるため、読み上げを止めました。"));
                 return;
@@ -234,7 +234,7 @@ namespace NagiDesk
         public bool SuspendPlayback()
         {
             if(playback!=null){
-                try{playback.Pause();}catch(Exception){playbackError("K の音声を一時停止できませんでした。");}
+                try{playback.Pause();}catch(Exception){playbackError("わたあめの音声を一時停止できませんでした。");}
                 return true;
             }
             if(speaker==null)return false;
@@ -243,7 +243,7 @@ namespace NagiDesk
         public void ResumePlayback()
         {
             if(playback!=null){
-                try{playback.Resume();}catch(Exception){playbackError("K の音声を再開できませんでした。");}
+                try{playback.Resume();}catch(Exception){playbackError("わたあめの音声を再開できませんでした。");}
                 return;
             }
             if(speaker!=null)try{speaker.Resume();}catch{}

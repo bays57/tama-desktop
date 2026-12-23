@@ -9,7 +9,7 @@ namespace NagiDesk
         internal bool DragonLook {get;private set;}
         internal event Action<bool> LookChanged;
         readonly Image portrait=new Image();
-        readonly TextBlock epithet=Label("",12,Gold);
+        string LookName{get{return DragonLook?"青晶の竜":"星雲の子";}}
         readonly string originalPersona;
         string persona;
         readonly string appearanceKey;
@@ -26,18 +26,16 @@ namespace NagiDesk
         void SetAppearance(bool dragon){
             DragonLook=dragon;persona=profile.Compose(originalPersona,dragon);
             portrait.Source=Familiar.Portrait(dragon);
-            epithet.Text=dragon?"青晶の竜":"星雲の子";
         }
         internal bool ApplyLook(bool dragon){
             if(dragon==DragonLook)return true;
             try{Notebook.SavePrivate(appearanceKey,dragon?"dragon":"cloud");}
             catch(InvalidOperationException){return false;}
             SetAppearance(dragon);
-            RefreshLink();
             if(LookChanged!=null)LookChanged(dragon);
             if(!inCall&&!listening&&!handsFree&&pending==null){
                 if(History.Count==0)RenderHistory();
-                SetStatus("たまの姿を「"+epithet.Text+"」にしました。");
+                SetStatus("たまの姿を「"+LookName+"」にしました。");
             }
             return true;
         }

@@ -12,69 +12,24 @@ namespace NagiDesk
         readonly TextBlock linkText=Label("",12,Ink,true);
         readonly ProgressBar linkPeak=new ProgressBar{Minimum=0,Maximum=1,Height=4,Margin=new Thickness(0,3,6,0),
             Foreground=B("#267769"),Background=B("#D4E7E2"),BorderThickness=new Thickness(0)};
-        Button linkButton,unlink,talkDirect,voiceSettings,lookSettings,roamSettings;
         Border syncRow;
-        string lastState;
         bool CanLink{get{return watch==null&&!closing&&pending==null&&!handsFree&&!listening&&!playing;}}
+        // Shown only while the pet follows the official app.
         void BuildSyncRow(DockPanel dock){
             var inner=new DockPanel();
-            syncRow=new Border{CornerRadius=new CornerRadius(10),Padding=new Thickness(11,5,6,5),Child=inner};
-            Pad(syncRow,0,0,0,9); Place(dock,syncRow,Dock.Top);
-            unlink=Btn("解除",StopLink,"#FFFFFF",Ink,12);Pad(unlink,4,0,0,0);Place(inner,unlink,Dock.Right);
-            linkButton=Btn("Codex 音声連携",()=>SyncOptions(),"#FFFFFF",Ink,12);
-            linkButton.Padding=new Thickness(7,5,7,5);
-            Place(inner,linkButton,Dock.Right);
-            talkDirect=Btn("たまと直接通話",OpenDirect,Accent,Page,12);
-            talkDirect.Padding=new Thickness(7,5,7,5);
-            Pad(talkDirect,0,0,5,0);Place(inner,talkDirect,Dock.Right);
-            lookSettings=Btn("姿の設定",()=>OpenLooks(),"#FFFFFF",Ink,12);
-            Pad(lookSettings,0,0,5,0);Place(inner,lookSettings,Dock.Left);
-            voiceSettings=Btn("声の設定",()=>OpenVoiceSettings(direct:DirectMode),"#FFFFFF",Ink,12);
-            voiceSettings.ToolTip="返事の声を選ぶ、試聴する、直接通話の声を変更する";
-            Pad(voiceSettings,0,0,6,0);Place(inner,voiceSettings,Dock.Left);
-            roamSettings=Btn("お散歩",()=>OpenRoam(),"#FFFFFF",Ink,12);
-            roamSettings.Padding=new Thickness(7,5,7,5);
-            Pad(roamSettings,0,0,5,0);
-            roamSettings.ToolTip="星雲の子の移動を設定する";
-            Place(inner,roamSettings,Dock.Left);
+            syncRow=new Border{CornerRadius=new CornerRadius(10),Padding=new Thickness(11,5,6,5),Background=B("#E3F1EC"),Child=inner};
+            Pad(syncRow,16,0,16,11);Place(dock,syncRow,Dock.Top);
+            Place(inner,Btn("連携を解除",StopLink,"#FFFFFF",Ink,12),Dock.Right);
             var display=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
             linkText.TextWrapping=TextWrapping.NoWrap;linkText.TextTrimming=TextTrimming.CharacterEllipsis;
-            display.Children.Add(linkText);display.Children.Add(linkPeak);Pad(display,0,0,6,0);inner.Children.Add(display);
+            linkText.ToolTip="Codex の再生音量のみ。解除しても通話は続きます。";
+            display.Children.Add(linkText);display.Children.Add(linkPeak);Pad(display,0,0,8,0);inner.Children.Add(display);
         }
         void RefreshLink(){
-            if(linkButton==null)return;
-            personalityButton.IsEnabled=CanEditPersonality;
-            bool on=Sync.Enabled,live=Sync.Active;
-            bool cotton=!live&&!inCall&&!handsFree&&appearanceKey==LookKey&&DirectCotton.Enabled;
-            string text=live?Sync.Status:DirectMode?(cotton?"K わたあめ":chosenStyle.Name):"";
-            string token=text+"|"+on+live+CanLink+DirectMode+inCall+DragonLook+cotton;
-            if(lastState!=token){
-                lastState=token;
-                linkText.Text=text;linkText.ToolTip=text;
-                if(live)linkText.ToolTip=text+"\nCodex の再生音量のみ。解除しても通話は続きます。";
-                linkButton.IsEnabled=CanLink;
-                voiceSettings.IsEnabled=CanLink;
-                voiceSettings.Visibility=live?Visibility.Collapsed:Visibility.Visible;
-                roamSettings.Visibility=live?Visibility.Collapsed:Visibility.Visible;
-                roamSettings.IsEnabled=ReadyToMove;
-                talkDirect.IsEnabled=CanLink;
-                talkDirect.Content=cotton?"K で直接通話":"たまと直接通話";
-                talkDirect.ToolTip=cotton?"Codex の返答字幕を K わたあめの声で読み上げます。通話前に声を変更できます。":
-                    "サインイン済みの Codex で話す（試験版）";
-                talkDirect.Visibility=live||DirectMode?Visibility.Collapsed:Visibility.Visible;
-                syncRow.Visibility=inCall||handsFree?Visibility.Collapsed:Visibility.Visible;
-                linkButton.Content=on?"設定":"Codex 音声連携";
-                syncRow.Background=B(live?"#E3F1EC":"#F3EEE5");
-                unlink.Visibility=live?Visibility.Visible:Visibility.Collapsed;
-                linkPeak.Visibility=live?Visibility.Visible:Visibility.Collapsed;
-            }
-            if(live)linkPeak.Value=Sync.Pose.Mouth;
-        }
-        internal void OpenDirect(){
-            if(!CanLink)return;
-            if(attachment!=null){SetStatus("添付を送信するか外してから、直接通話を選んでください。");return;}
-            if(!DirectMode)provider.SelectedIndex=5;
-            ToggleConversation();
+            if(syncRow==null)return;
+            syncRow.Visibility=Sync.Active?Visibility.Visible:Visibility.Collapsed;
+            if(!Sync.Active)return;
+            linkText.Text=Sync.Status;linkPeak.Value=Sync.Pose.Mouth;
         }
         internal void PreviewDirect(string file){
             provider.SelectedIndex=5;CallOptions(file);

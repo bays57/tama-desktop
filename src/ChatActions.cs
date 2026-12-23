@@ -10,16 +10,22 @@ namespace NagiDesk
 {
     internal sealed partial class Chat
     {
+        // The header shows only the name of the connection. What it sends is one pointer move away.
         void UpdateInfo()
         {
-            string memo="";
-            try { if(appearanceKey==LookKey&&Notebook.Read(provider.SelectedIndex,mode).Length>0)memo=" ＋ メモ"; }
-            catch(InvalidOperationException){memo="（メモ読込エラー）";}
-            note.Content=memo==""?"メモ":"メモ •";
-            if(!String.IsNullOrWhiteSpace(profile.Memories))memo+=" ＋ 共通の記憶";
-            info.Text=DirectMode?"Codex 利用枠　·　音声と直近6往復"+memo+"を OpenAI に送信":LiveMode?"GPT-Live 1.2　·　音声と直近6往復"+memo+"を OpenAI に送信　·　有料":DemoMode?"オフライン  ·  定型の返事だけでお試し中":
-                (UseCodex?"Codex 利用枠":"従量課金")+"  ·  "+(UseCodex?"OpenAI":ProviderName)+" に入力・直近6往復・添付"+memo+"を送信";
-            info.ToolTip=info.Text+(talks==null||DemoMode?"":"\n会話はこの PC に暗号化して自動保存します。");
+            string sent=(LiveMode?"音声":"入力・添付")+"と直近6往復"+(NoteMark()==""?"":"、メモ")+
+                (String.IsNullOrWhiteSpace(profile.Memories)?"":"、共通の記憶");
+            // A tooltip on the box itself would also cover its open list.
+            provider.Tag=DemoMode?"ネットにつながず、定型の返事だけで試します。":
+                sent+"を "+(UseCodex?"OpenAI":ProviderName)+" に送ります。"+
+                (UseCodex||DirectMode?"Codex の利用枠を使います。":provider.SelectedIndex==4?"1 分 0.05 米ドルです。":"使った分だけ料金がかかります。")+
+                (talks==null?"":"\n会話はこの PC に暗号化して自動保存します。");
+        }
+        // Beside the note in the settings menu.
+        string NoteMark()
+        {
+            try{return appearanceKey==LookKey&&Notebook.Read(provider.SelectedIndex,mode).Length>0?"　（あり）":"";}
+            catch(InvalidOperationException){return "　（読み込めません）";}
         }
         void EditNote()
         {
@@ -39,38 +45,64 @@ namespace NagiDesk
                 key.Password=Notebook.LoadPrivate(KeyId);
                 savedKey=key.Password.Length>0;
             }catch(InvalidOperationException ex){savedKey=true;SetStatus(ex.Message,true);}
+            typedKey=false;ShowKey();
+        }
+        // The key is asked for once. After it is saved, the row returns only from the settings menu.
+        void ShowKey()
+        {
+            apiRow.Visibility=WithKey&&(!savedKey||editKey||key.Password.Length==0)?Visibility.Visible:Visibility.Collapsed;
             KeyCaption();
         }
+        // Typing replaces the stored key. An untouched one can only be deleted.
         void KeyCaption()
         {
-            keep.Content=savedKey?"保存解除":"保存";
-            keep.ToolTip=savedKey?"この端末から保存したキーを削除して入力欄も空にします。":"この Windows ユーザー用に暗号化して保存します。";
+            bool erase=savedKey&&!typedKey;
+            keep.Content=erase?"保存解除":"保存";
+            keep.ToolTip=erase?"この端末から保存したキーを削除して入力欄も空にします。":"この Windows ユーザー用に暗号化して保存します。";
         }
+        void ReplaceKey(){editKey=true;ShowKey();key.SelectAll();key.Focus();}
         void ChangeKey()
         {
             if(!WithKey||handsFree||pending!=null)return;
             string val=key.Password.Trim();
-            if(!savedKey&&(val.Length<12||val.Contains(" ")||val.Contains("\t")||
+            bool erase=savedKey&&!typedKey;
+            if(!erase&&(val.Length<12||val.Contains(" ")||val.Contains("\t")||
                 ((LiveMode||provider.SelectedIndex==1)&&val.StartsWith("sk-ant-"))||
                 (provider.SelectedIndex==2&&val.StartsWith("sk-proj-")))){
                 SetStatus("選択したサービスの API キーを入力してください。",true);key.Focus();return;
             }
             try{
-                Notebook.SavePrivate(KeyId,savedKey?"":val);
-                if(savedKey)key.Clear();
-                savedKey=!savedKey;KeyCaption();
-                SetStatus(savedKey?"この Windows ユーザー用に暗号化して保存しました。":"保存したキーを削除しました。");
+                Notebook.SavePrivate(KeyId,erase?"":val);
+                if(erase)key.Clear();
+                savedKey=!erase;typedKey=editKey=false;ShowKey();
+                SetStatus(savedKey?"API キーを暗号化して保存しました。変更は「設定」からできます。":"保存したキーを削除しました。");
+                if(savedKey)FocusEntry();
+            }catch(InvalidOperationException ex){SetStatus(ex.Message,true);}
+        }
+        bool aloud;
+        string AloudKey{get{return appearanceKey==LookKey?"read-aloud-v1":appearanceKey+"-aloud";}}
+        static bool LoadAloud(string id)
+        {
+            try{return Notebook.LoadPrivate(id)=="on";}
+            catch(InvalidOperationException){return false;}
+        }
+        void ReadAloud(bool on)
+        {
+            aloud=on;
+            // Turning it off also returns the memory of the voice engine.
+            if(!on){if(playing&&!handsFree)StopAudio();ReleaseSpeech();}
+            try{
+                Notebook.SavePrivate(AloudKey,on?"on":"");
+                SetStatus(on?"次の返事から読み上げます。":"返事の読み上げをやめました。");
             }catch(InvalidOperationException ex){SetStatus(ex.Message,true);}
         }
         void RenderStarters()
         {
-            var title=Label(mode==0?"ひとことから話す":"一緒に考える",12,Muted,true);
-            Pad(title,3,10,0,5);lines.Children.Add(title);
             string[] captions=mode==0?new[]{"ちょっと聞いて","たまの近況","息抜きしよう"}:
                          new[]{"遊びを考える","操作感を磨く","テストの相談"};
             string[] prompts=mode==0?new[]{"ちょっと聞いてほしいことがあるんだ。","たま、さっきから何を考えてたの？","少し息抜きしよう。何か面白い話ある？"}:
                 new[]{"今あるものだけで、意外な遊び方を一つ考えたい。今のルールは、","操作したときに、もう少し気持ちよさが欲しい。気になるのは、","テスト中に気になった場面を一緒に見てほしい。"};
-            var tips=new System.Windows.Controls.Primitives.UniformGrid{Columns=3};
+            var tips=new System.Windows.Controls.Primitives.UniformGrid{Columns=3};Pad(tips,-2,4,0,0);
             for(int i=0;i<3;i++){
                 string value=prompts[i];
                 var button=Btn(captions[i],delegate{
@@ -83,8 +115,6 @@ namespace NagiDesk
                 Pad(button,2,2,3,4);tips.Children.Add(button);
             }
             lines.Children.Add(tips);
-            var tip=Label(mode==0?"「声で話す」で、たまの返事の途中にも話しかけられます。":"コードをドロップ、画像は入力欄に Ctrl ＋ V でも添付できます。",12,Muted);
-            Pad(tip,3,8,0,0);lines.Children.Add(tip);
         }
 
         bool CanAttach {get{return watch==null&&!LiveMode&&!handsFree&&pending==null&&!listening&&!closing;}}
@@ -101,6 +131,19 @@ namespace NagiDesk
         {
             attachment=null;chip.Content=null;chip.ToolTip=null;chip.Visibility=Visibility.Collapsed;
         }
+        void ChooseAttachment()
+        {
+            if(mode==0)ChooseFile();else OpenMenu(AttachMenu(),attach,System.Windows.Controls.Primitives.PlacementMode.Top);
+        }
+        ContextMenu AttachMenu()
+        {
+            var menu=Menus.Create();
+            menu.Items.Add(Menus.Item("ファイル・画像を選ぶ…",ChooseFile));
+            menu.Items.Add(Menus.Item("ゲームのログの最後の80行を添付…",ChooseLog));
+            if(logPath!=null)menu.Items.Add(Menus.Item("「"+Short(Path.GetFileName(logPath))+"」の最後の80行をもう一度",ReloadLog));
+            return menu;
+        }
+        static string Short(string name){return name.Length>25?name.Substring(0,22)+"…":name;}
         void ChooseFile(){Choose(false);}
         void ChooseLog(){Choose(true);}
         void Choose(bool log)
@@ -134,13 +177,13 @@ namespace NagiDesk
                     StageItem(new Attachment{Name="貼り付けた画像.jpg",Data=Convert.ToBase64String(buffer.ToArray())},false);
                 }
                 return true;
-            }catch{SetStatus("画像を貼り付けられません。「＋ 添付」から選べます。",true);return true;}
+            }catch{SetStatus("画像を貼り付けられません。左下の「＋」から選べます。",true);return true;}
         }
         void Stage(string path,bool log)
         {
             try{
                 var a=log?Attachment.LogTail(path):Attachment.Load(path,DemoMode);
-                if(log){logPath=path;logAgain.IsEnabled=true;logAgain.ToolTip="選択中　"+a.Name;}
+                if(log)logPath=path;
                 StageItem(a,log);
             }catch(InvalidOperationException ex){RemoveAttachment();SetStatus(ex.Message,true);}
             FocusEntry();
@@ -148,8 +191,7 @@ namespace NagiDesk
         void StageItem(Attachment a,bool log)
         {
             attachment=a;
-            string name=a.Name.Length>25?a.Name.Substring(0,22)+"…":a.Name;
-            chip.Content=(log?"末尾　":"")+name+"　確認・解除";
+            chip.Content=(log?"末尾　":"")+Short(a.Name)+"　確認・解除";
             chip.ToolTip=a.Name+"　クリックで送る内容を確認";chip.Visibility=Visibility.Visible;
             SetStatus(DemoMode?"デモでは行数やエラーの語句を調べます。":"次に送信する 1 回だけ、この資料を添付します。");
         }

@@ -259,11 +259,11 @@ namespace NagiDesk
                 MemoryTests.Check(asked.Count==0,"waits for the reply");
                 host.AppendLine(false,"わかった");host.AppendLine(false,"短くね");
                 MemoryTests.Check(asked.Count==1&&asked[0].Contains("もっと短く話して")&&asked[0].Contains("何が見えるかな"),"asked once, with context");
-                MemoryTests.Check(!host.CanEditPersonality&&!host.personalityButton.IsEnabled,"no editing while judging");
+                MemoryTests.Check(!host.CanEditPersonality,"no editing while judging");
                 answer.SetResult("{\"add\":[\"返事は短めにする\"],\"remove\":[]}");
                 await WaitMemory(()=>host.judging==null,"first order");
                 MemoryTests.Check(host.profile.Orders=="返事は短めにする"&&host.persona.StartsWith(plain)&&host.persona.EndsWith("・返事は短めにする")&&
-                    host.Shows("覚えました")&&host.personalityButton.IsEnabled,"remembered in the persona");
+                    host.Shows("覚えました")&&host.CanEditPersonality,"remembered in the persona");
 
                 await judge("敵をもっと増やしてほしい",MemoryTests.Nothing);
                 MemoryTests.Check(host.profile.Orders=="返事は短めにする"&&!host.Shows("覚えました"),"not an order");

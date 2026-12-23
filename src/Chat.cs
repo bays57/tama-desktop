@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -49,6 +50,21 @@ namespace NagiDesk
             var b=new Button{Content=text,FontFamily=Face,FontWeight=FontWeights.SemiBold,FontSize=size,Foreground=B(fg),Background=B(bg),
                 Cursor=Cursors.Hand,Padding=new Thickness(10,5,10,5),MinHeight=30,Template=template};
             b.Click+=delegate{act();};return b;
+        }
+
+        // Line icons on an 18 unit square. Icon fonts differ between Windows versions.
+        internal const string PlusIcon="M9,3 V15 M3,9 H15",StopIcon="M5,5 H13 V13 H5 Z",
+            MikeIcon="M9,2 A2.5,2.5 0 0 0 6.5,4.5 V8 A2.5,2.5 0 0 0 11.5,8 V4.5 A2.5,2.5 0 0 0 9,2 Z M4,8 A5,5 0 0 0 14,8 M9,13 V16 M6.5,16 H11.5";
+        static Button IconBtn(string shape,string name,Action act)
+        {
+            var b=Btn("",act,Pale,Ink);b.Width=36;b.Height=32;b.Padding=new Thickness(0);
+            Mark(b,shape,name);return b;
+        }
+        static void Mark(Button b,string shape,string name)
+        {
+            b.Content=new System.Windows.Shapes.Path{Data=Geometry.Parse(shape),Width=18,Height=18,Stroke=B(Ink),StrokeThickness=1.6,
+                Fill=shape==StopIcon?B(Ink):null,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round};
+            b.ToolTip=name;AutomationProperties.SetName(b,name);
         }
 
         // Only static, application-owned markup is parsed. Keep native ComboBox keyboard behaviour.
@@ -121,6 +137,71 @@ namespace NagiDesk
     </Setter.Value>
   </Setter>
 </Style>");
+        // The connection under the name in the header. Its list explains each choice, so the window does not have to.
+        static readonly Style ConnectionStyle=Connections();
+        static Style Connections()
+        {
+            var style=(Style)XamlReader.Parse(@"
+<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+       xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='ComboBox'>
+  <Setter Property='Foreground' Value='#CDD0E6'/>
+  <Setter Property='ItemTemplate'>
+    <Setter.Value>
+      <DataTemplate>
+        <StackPanel>
+          <TextBlock Text='{Binding Name}' FontSize='13'/>
+          <TextBlock Text='{Binding Note}' FontSize='12' Foreground='#5B627D' Margin='0,1,0,0'/>
+        </StackPanel>
+      </DataTemplate>
+    </Setter.Value>
+  </Setter>
+  <Setter Property='Template'>
+    <Setter.Value>
+      <ControlTemplate TargetType='ComboBox'>
+        <Grid>
+          <Border x:Name='frame' CornerRadius='6' Padding='6,2,8,3' Background='Transparent'>
+            <DockPanel>
+              <Path DockPanel.Dock='Right' VerticalAlignment='Center' Margin='7,1,0,0'
+                    Stroke='{TemplateBinding Foreground}' StrokeThickness='1.3' Data='M0,0 L4,4 L8,0'/>
+              <ContentPresenter Content='{TemplateBinding SelectionBoxItem}' VerticalAlignment='Center'/>
+            </DockPanel>
+          </Border>
+          <ToggleButton Focusable='False' Cursor='Hand' ClickMode='Press' ToolTip='{TemplateBinding Tag}'
+             IsChecked='{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}'>
+            <ToggleButton.Template>
+              <ControlTemplate TargetType='ToggleButton'><Border Background='Transparent'/></ControlTemplate>
+            </ToggleButton.Template>
+          </ToggleButton>
+          <Popup x:Name='PART_Popup' Placement='Bottom' AllowsTransparency='True' Focusable='False'
+                 IsOpen='{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}'>
+            <Border Margin='0,3' Padding='4' Width='290' Background='#FFFEFA' CornerRadius='9' BorderThickness='1' BorderBrush='#C1B7C9'>
+              <DockPanel>
+                <TextBlock DockPanel.Dock='Bottom' Margin='9,7,9,6' TextWrapping='Wrap' FontSize='12' Foreground='#5B627D'
+                           Text='話した内容とメモ、直近6往復、添付を、選んだ AI に送ります。'/>
+                <ScrollViewer VerticalScrollBarVisibility='Auto' MaxHeight='330'><ItemsPresenter/></ScrollViewer>
+              </DockPanel>
+            </Border>
+          </Popup>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='frame' Property='Background' Value='#3B4263'/></Trigger>
+          <Trigger Property='IsKeyboardFocusWithin' Value='True'><Setter TargetName='frame' Property='Background' Value='#3B4263'/></Trigger>
+          <Trigger Property='IsEnabled' Value='False'><Setter Property='Opacity' Value='.62'/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate>
+    </Setter.Value>
+  </Setter>
+</Style>");
+            style.BasedOn=SelectorStyle;return style;
+        }
+        // Binding needs public properties. The closed list shows only the name.
+        sealed class Connection
+        {
+            public string Name {get;private set;}
+            public string Note {get;private set;}
+            internal Connection(string name,string note){Name=name;Note=note;}
+            public override string ToString(){return Name;}
+        }
 
         static void Place(DockPanel host,UIElement c,Dock side)
         {
@@ -131,29 +212,32 @@ namespace NagiDesk
         {
             btn.Background=B(selected?Accent:Pale);btn.Foreground=B(selected?Page:Ink);
         }
+        static void Topic(Button btn,bool selected)
+        {
+            btn.Background=B(selected?"#FFFFFF":Pale);btn.Foreground=B(selected?Ink:Muted);
+            AutomationProperties.SetItemStatus(btn,selected?"選択中":"");
+        }
         readonly List<string>[] threads=new List<string>[12];
         readonly PasswordBox key=new PasswordBox();
         readonly StackPanel lines=new StackPanel();
         readonly ScrollViewer scroll=new ScrollViewer();
         readonly TextBox entry=new TextBox();
-        readonly CheckBox sound=new CheckBox{Content="読み上げ",VerticalAlignment=VerticalAlignment.Center,FontSize=12,Foreground=B(Muted)};
         readonly ComboBox provider=new ComboBox();
         readonly TextBlock placeholder;
-        readonly ProgressBar meter=new ProgressBar{Minimum=0,Maximum=1,Height=4,Margin=new Thickness(2,0,2,6),
+        readonly ProgressBar meter=new ProgressBar{Minimum=0,Maximum=1,Height=4,Margin=new Thickness(18,0,18,8),
             Foreground=B("#656CB3"),Background=B("#E3E0ED"),BorderThickness=new Thickness(0),Visibility=Visibility.Collapsed};
-        readonly TextBlock status=Label("",12,Muted),info=Label("",12,Muted);
-        readonly Button chatMode,gameMode,attach,send,mike,chip;
+        readonly TextBlock status=Label("",12,Muted);
+        readonly Button chatMode,gameMode,attach,send,mike,chip,typing;
         readonly DockPanel apiRow=new DockPanel();
         readonly IVoice voice;
         VoiceStyle chosenStyle;
         double previewMouth=-1;
         public double Mouth {get{return previewMouth>=0?previewMouth:direct!=null?direct.Mouth:realtime==null?voice.Mouth:realtime.Mouth;}}
-        readonly Button note,hands,keep,logOpen,logAgain,personalityButton;
-        readonly DockPanel gameRow=new DockPanel();
+        readonly Button options,hands,keep;
         readonly string[] drafts=new string[12];
         int draftIndex=-1;
         string logPath;
-        bool handsFree,savedKey;
+        bool handsFree,savedKey,typedKey,editKey;
         int voiceTurns;
         readonly Action<string> move;
         Attachment attachment;
@@ -178,7 +262,7 @@ namespace NagiDesk
             roamKey=lookKey==LookKey?RoamKey:lookKey+"-roam";
             WalkMode=ReadRoam(roamKey);
             for(int i=0;i<threads.Length;i++)threads[i]=new List<string>();
-            move=motion;voice=audio??new Voice(Dispatcher);
+            move=motion;voice=audio??new Voice(Dispatcher);aloud=LoadAloud(AloudKey);
             using(var reader=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("NagiPersona"),Encoding.UTF8))originalPersona=reader.ReadToEnd();
             personalityKey=lookKey==LookKey?"personality-v1":lookKey+"-personality";
             profile=Personality.Load(personalityKey,out personalityUnreadable);
@@ -193,64 +277,63 @@ namespace NagiDesk
             Content=frame;
             var layout=new DockPanel();frame.Child=layout;
             var title=new DockPanel();
-            var header=new Border{Child=title,Background=B(Ink),CornerRadius=new CornerRadius(17,17,0,0),
-                BorderThickness=new Thickness(0,0,0,1),BorderBrush=B(Gold),Padding=new Thickness(17,12,12,12)};
+            var header=new Border{Child=title,Background=B(Ink),CornerRadius=new CornerRadius(17,17,0,0),Padding=new Thickness(15,9,10,9)};
             Place(layout,header,Dock.Top);
-            var dock=new DockPanel();Pad(dock,16,14,16,14);layout.Children.Add(dock);
-            portrait.Width=portrait.Height=37;portrait.Stretch=Stretch.Uniform;
+            portrait.Width=portrait.Height=44;portrait.Stretch=Stretch.Uniform;
             RenderOptions.SetBitmapScalingMode(portrait,BitmapScalingMode.HighQuality);
-            Pad(portrait,0,0,8,0);Place(title,portrait,Dock.Left);
+            Pad(portrait,0,0,6,0);Place(title,portrait,Dock.Left);
             portrait.Cursor=Cursors.Hand;portrait.ToolTip="姿の設定";
             portrait.MouseLeftButtonDown+=delegate(object s,MouseButtonEventArgs e){e.Handled=true;OpenLooks();};
-            var name=Label("たま",21,Page,true);name.FontFamily=new FontFamily("Yu Mincho, Yu Gothic UI");Pad(name,0,0,10,0);Place(title,name,Dock.Left);
-            var close=Btn("×",delegate{RequestHide();},Ink,Page,18);close.ToolTip="会話を閉じる（共有や通話も終了）";Pad(close,4,0,0,0);Place(title,close,Dock.Right);
-            var more=Btn("•••",ShowOptions,Ink,Gold,12);more.ToolTip="設定・履歴の保存・リセット・終了";Place(title,more,Dock.Right);
-            note=Btn("メモ",EditNote,Ink,Page);note.ToolTip="この会話で覚えておくこと";Place(title,note,Dock.Right);
-            personalityButton=Btn("人格設定",()=>OpenPersonality(),Ink,Gold);
-            personalityButton.ToolTip="たまの性格・プロフィール・話し方・共通の記憶";
-            note.Padding=personalityButton.Padding=more.Padding=new Thickness(6,5,6,5);
-            Place(title,personalityButton,Dock.Right);
-            hands=Btn("声で話す",ToggleConversation,"#485379",Page);Pad(hands,3,0,3,0);Place(title,hands,Dock.Right);
-            title.Children.Add(epithet);
-            var line=new DockPanel();Place(dock,line,Dock.Top);
-            chatMode=Btn("日常",delegate{if(mode!=0)SetMode(0);else FocusEntry();});
-            gameMode=Btn("ゲーム制作",delegate{if(mode!=1)SetMode(1);else FocusEntry();});
-            Pad(gameMode,5,0,10,0);Place(line,chatMode,Dock.Left);Place(line,gameMode,Dock.Left);
-            provider.Style=SelectorStyle;
-            provider.ItemsSource=new[]{"オフラインデモ","GPT-6.3 Astra  ·  API","Claude Opus 5.5  ·  API","GPT-6.3 Astra  ·  Codex","GPT-Live 1.2  ·  API 通話","Codex  ·  直接通話（試験版）"};
-            provider.SelectedIndex=CodexChat.Available?3:0;provider.Height=31;provider.VerticalContentAlignment=VerticalAlignment.Center;
-            provider.ToolTip="会話に使用するAI"; line.Children.Add(provider);
+            var close=Btn("×",delegate{RequestHide();},Ink,Page,18);close.ToolTip="会話を閉じる（共有や通話も終了）";Place(title,close,Dock.Right);
+            options=Btn("設定",ShowOptions,Ink,Page);options.ToolTip="たまの設定、この会話のメモ・保存・リセット";Place(title,options,Dock.Right);
+            hands=Btn("声で話す",ToggleConversation,"#485379",Page);hands.Padding=new Thickness(13,5,13,5);hands.VerticalAlignment=VerticalAlignment.Center;Pad(hands,6,0,3,0);Place(title,hands,Dock.Right);
+            var who=new StackPanel{VerticalAlignment=VerticalAlignment.Center};title.Children.Add(who);
+            var name=Label("たま",18,Page,true);name.FontFamily=new FontFamily("Yu Mincho, Yu Gothic UI");Pad(name,6,0,0,0);who.Children.Add(name);
+            provider.Style=ConnectionStyle;provider.FontSize=12;provider.HorizontalAlignment=HorizontalAlignment.Left;
+            AutomationProperties.SetName(provider,"会話に使う AI");
+            provider.ItemsSource=new[]{
+                new Connection("オフラインデモ","ネットにつながず、定型の返事としぐさを試す"),
+                new Connection("GPT-6.3 Astra  ·  API","OpenAI  ·  使った分だけ料金がかかる"),
+                new Connection("Claude Opus 5.5  ·  API","Anthropic  ·  使った分だけ料金がかかる"),
+                new Connection("GPT-6.3 Astra  ·  Codex","OpenAI  ·  Codex の利用枠を使う"),
+                new Connection("GPT-Live 1.2  ·  API 通話","通話専用  ·  1分 0.05 米ドル"),
+                new Connection("Codex  ·  直接通話（試験版）","通話専用  ·  Codex の利用枠を使う")};
+            provider.SelectedIndex=CodexChat.Available?3:0;who.Children.Add(provider);
             provider.PreviewMouseWheel+=KeepSelection;
             provider.SelectionChanged+=delegate{
                 if(initializing||provider.SelectedIndex<0)return;
                 string retained=(draftIndex/2==1&&provider.SelectedIndex==4||draftIndex/2==4&&provider.SelectedIndex==1)?key.Password:"";
-                key.Clear();logPath=null;logAgain.ToolTip=null;SetMode(mode);
-                if(WithKey){LoadKey();if(retained!="")key.Password=retained;if(IsActive&&key.Password.Length==0)key.Focus();}
+                key.Clear();logPath=null;savedKey=editKey=false;SetMode(mode);
+                if(WithKey){LoadKey();if(retained!=""&&retained!=key.Password)key.Password=retained;if(IsActive&&key.Password.Length==0)key.Focus();}
             };
-            Pad(apiRow,0,9,0,0);Place(dock,apiRow,Dock.Top);
+
+            var line=new DockPanel{LastChildFill=false};Pad(line,16,11,16,11);Place(layout,line,Dock.Top);
+            chatMode=Btn("日常",delegate{if(mode!=0)SetMode(0);else FocusEntry();});
+            gameMode=Btn("ゲーム制作",delegate{if(mode!=1)SetMode(1);else FocusEntry();});
+            chatMode.Padding=gameMode.Padding=new Thickness(14,4,14,4);chatMode.MinHeight=gameMode.MinHeight=27;
+            var topics=new StackPanel{Orientation=Orientation.Horizontal};topics.Children.Add(chatMode);topics.Children.Add(gameMode);
+            Place(line,new Border{Child=topics,Background=B(Pale),CornerRadius=new CornerRadius(10),Padding=new Thickness(3)},Dock.Left);
+            BuildSharing(line,layout);
+            Pad(apiRow,16,0,16,11);Place(layout,apiRow,Dock.Top);
             var label=Label("API キー",12,Ink,true);Pad(label,0,0,9,0);Place(apiRow,label,Dock.Left);
             key.FontSize=14;key.Padding=new Thickness(6,4,6,4);key.MaxLength=512;key.BorderBrush=B("#C4BDCF");key.VerticalContentAlignment=VerticalAlignment.Center;
             key.ToolTip="「保存」を押した場合だけ、この Windows ユーザー用に暗号化して保存します。";
             keep=Btn("保存",ChangeKey,Pale,Ink,12);Pad(keep,7,0,0,0);Place(apiRow,keep,Dock.Right);
             key.PreviewKeyDown+=delegate(object s,KeyEventArgs e){if(e.Key==Key.Enter){e.Handled=true;FocusEntry();}};
+            key.PasswordChanged+=delegate{typedKey=true;KeyCaption();};
             apiRow.Children.Add(key);
-            Pad(info,2,8,0,10);Place(dock,info,Dock.Top);
-            BuildSyncRow(dock);
-            Pad(gameRow,0,0,0,8);Place(dock,gameRow,Dock.Top);
-            BuildGameBar();
-            logOpen=Btn("ログを選ぶ",ChooseLog,Pale,Ink,12);Place(gameRow,logOpen,Dock.Left);
-            logAgain=Btn("最新の80行を添付",ReloadLog,Pale,Ink,12);Pad(logAgain,6,0,8,0);Place(gameRow,logAgain,Dock.Left);
-            gameRow.Children.Add(sharing);
-            var actions=new DockPanel{LastChildFill=false};Pad(actions,0,9,0,0);Place(dock,actions,Dock.Bottom);
-            send=Btn("送信",SendOrStop,Accent,"#FFFFFF",14);send.MinWidth=74;send.MinHeight=35;Place(actions,send,Dock.Right);
-            attach=Btn("＋ 添付",ChooseFile,Pale,Ink);attach.ToolTip="コード・メモ・ログ、AI接続時はPNGとJPEGも対応";Place(actions,attach,Dock.Left);
-            mike=Btn("音声入力",ToggleListen,Pale,Ink);Pad(mike,6,0,12,0);Place(actions,mike,Dock.Left);
-            sound.Unchecked+=delegate{if(playing)StopAudio();ReleaseSpeech();};Place(actions,sound,Dock.Left);
-            var inputBox=new Border{Padding=new Thickness(10,7,9,7),Background=Brushes.White,BorderThickness=new Thickness(1),BorderBrush=B("#CEC9DA"),CornerRadius=new CornerRadius(10)};
-            Place(dock,inputBox,Dock.Bottom);entry.MaxLength=6000;entry.FontSize=14;entry.Foreground=B(Ink);entry.AcceptsReturn=true;
+            BuildSyncRow(layout);
+
+            var input=new StackPanel();
+            var inputBox=new Border{Child=input,Margin=new Thickness(16,12,16,15),Padding=new Thickness(11,8,8,8),Background=Brushes.White,
+                BorderThickness=new Thickness(1),BorderBrush=B("#CEC9DA"),CornerRadius=new CornerRadius(12)};
+            Place(layout,inputBox,Dock.Bottom);
+            chip=Btn("",InspectAttachment,"#EFE5CE",Ink,12);chip.HorizontalAlignment=HorizontalAlignment.Left;
+            chip.Visibility=Visibility.Collapsed;Pad(chip,0,1,0,7);input.Children.Add(chip);
+            entry.MaxLength=6000;entry.FontSize=14;entry.Foreground=B(Ink);entry.AcceptsReturn=true;
             entry.BorderThickness=new Thickness(0);entry.TextWrapping=TextWrapping.Wrap;entry.Height=47;entry.Background=Brushes.Transparent;
             entry.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
-            var inputGrid=new Grid();inputBox.Child=inputGrid;inputGrid.Children.Add(entry);
+            var inputGrid=new Grid();input.Children.Add(inputGrid);inputGrid.Children.Add(entry);
             placeholder=Label("たまと話す…",14,"#737994");placeholder.IsHitTestVisible=false;placeholder.VerticalAlignment=VerticalAlignment.Top;Pad(placeholder,3,1,0,0);
             inputGrid.Children.Add(placeholder);
             entry.TextChanged+=delegate{
@@ -262,14 +345,19 @@ namespace NagiDesk
             entry.PreviewKeyDown+=delegate(object s,KeyEventArgs e){
                 if(e.Key==Key.V&&Keyboard.Modifiers==ModifierKeys.Control&&CanAttach&&PastePicture()){e.Handled=true;return;}
                 if(e.Key==Key.Enter&&Keyboard.Modifiers==ModifierKeys.None){e.Handled=true;if(pending==null&&!listening&&!handsFree)Submit();}};
-            chip=Btn("",InspectAttachment,"#EFE5CE",Ink,12);chip.HorizontalAlignment=HorizontalAlignment.Left;
-            chip.Visibility=Visibility.Collapsed;Pad(chip,0,2,0,6);Place(dock,chip,Dock.Bottom);
-            Place(dock,meter,Dock.Bottom);
-            Pad(status,2,6,0,7);status.MaxHeight=58;Place(dock,status,Dock.Bottom);
-            scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
+            var actions=new DockPanel{LastChildFill=false};Pad(actions,0,5,0,0);input.Children.Add(actions);
+            send=Btn("送信",SendOrStop,Accent,"#FFFFFF",14);send.MinWidth=74;send.MinHeight=34;Place(actions,send,Dock.Right);
+            attach=IconBtn(PlusIcon,"資料を添付する",ChooseAttachment);
+            attach.ToolTip="コード・メモ・ログ・画像を添付する\nファイルのドロップと、画像の Ctrl ＋ V でも添付できます。";Place(actions,attach,Dock.Left);
+            mike=IconBtn(MikeIcon,"声で入力する",ToggleListen);Pad(mike,6,0,0,0);Place(actions,mike,Dock.Left);
+            typing=Btn("文字の会話に戻る",LeaveLive,Pale,Ink);Place(actions,typing,Dock.Left);
+
+            var talk=new DockPanel{Background=B("#F3F1F7")};layout.Children.Add(talk);
+            Pad(status,18,5,18,8);status.MaxHeight=58;Place(talk,status,Dock.Bottom);
+            Place(talk,meter,Dock.Bottom);
+            scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;Pad(lines,16,15,14,0);
             scroll.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;scroll.Content=lines;
-            var surface=new Border{Child=scroll,Padding=new Thickness(12,14,10,8),CornerRadius=new CornerRadius(12),Background=B("#F3F1F7")};
-            dock.Children.Add(surface);
+            talk.Children.Add(scroll);
             PreviewKeyDown+=delegate(object o,KeyEventArgs e){
                 if(e.Key==Key.Escape&&!provider.IsDropDownOpen){e.Handled=true;if(watch!=null||handsFree||listening||playing||pending!=null)Pause();else RequestHide();}};
             Closing+=delegate(object o,System.ComponentModel.CancelEventArgs e){
@@ -292,22 +380,22 @@ namespace NagiDesk
             Pause();
             if(draftIndex>=0)drafts[draftIndex]=entry.Text;
             mode=next;draftIndex=Slot;
+            if(!LiveMode)written=provider.SelectedIndex;
             entry.IsUndoEnabled=false;entry.Text=drafts[draftIndex]??"";entry.CaretIndex=entry.Text.Length;entry.IsUndoEnabled=true;RemoveAttachment();
-            placeholder.Text=LiveMode?"通話中の字幕がここに表示されます":"たまと話す…";
-            Pick(chatMode,next==0);Pick(gameMode,next==1);
-            apiRow.Visibility=WithKey?Visibility.Visible:Visibility.Collapsed;
-            gameRow.Visibility=mode==1&&!LiveMode?Visibility.Visible:Visibility.Collapsed;
-            logAgain.IsEnabled=logPath!=null;
+            Topic(chatMode,next==0);Topic(gameMode,next==1);ShowKey();
             string news=OpenTalk();
             UpdateInfo();RenderHistory();SetStatus(news);Controls();FocusEntry();
         }
+        // The last connection for typing, to return to after a voice-only one.
+        int written;
+        void LeaveLive(){if(LiveMode&&!handsFree)provider.SelectedIndex=written;}
         void Message(string text,bool user)
         {
             var content=new TextBox {Text=text,IsReadOnly=true,IsReadOnlyCaretVisible=false,BorderThickness=new Thickness(0),
                 TabIndex=30,IsTabStop=false,Padding=new Thickness(0),FontSize=14,Background=Brushes.Transparent,
                 Foreground=B(user?"#FFFFFF":Ink),TextWrapping=TextWrapping.Wrap,AcceptsReturn=true,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
             var bubble=new Border{Child=content,CornerRadius=user?new CornerRadius(12,12,3,12):new CornerRadius(3,12,12,12),
-                Background=B(user?Accent:"#FFFEFA"),Padding=new Thickness(12,9,12,10),MaxWidth=293,Margin=new Thickness(1,0,2,10),
+                Background=B(user?Accent:"#FFFEFA"),Padding=new Thickness(12,9,12,10),MaxWidth=330,Margin=new Thickness(1,0,2,10),
                 HorizontalAlignment=user?HorizontalAlignment.Right:HorizontalAlignment.Left};
             lines.Children.Add(bubble);
         }
@@ -344,63 +432,55 @@ namespace NagiDesk
                     var caption=Label(History[j],12,"#216258",true);Pad(caption,2,2,0,4);lines.Children.Add(caption);
                 }else Message(History[j],j%2==0);
             }
-            if(held[Slot])Aside("保存した会話を読み込めません。元のデータは残してあり、この会話は自動保存していません。アプリを開き直しても同じときは、「•••」の「この会話をリセット」で消すと自動保存を再開します。",true);
+            if(held[Slot])Aside("保存した会話を読み込めません。元のデータは残してあり、この会話は自動保存していません。アプリを開き直しても同じときは、「設定」の「この会話をリセット」で消すと自動保存を再開します。",true);
             scroll.ScrollToEnd();
         }
         void SetStatus(string s=null,bool error=false)
         {
-            status.Text=s??(LiveMode?"音声通話専用　·　開始前にマイクは動きません":LocalMic.Available?"日本語認識  ·  Kotoba-Whisper     /     Enter で送信":"Enter で送信    ·    Shift ＋ Enter で改行");
-            status.ToolTip=status.Text;status.Foreground=B(error?"#AD4434":Muted);
+            status.Text=s??"";
+            status.ToolTip=s;status.Foreground=B(error?"#AD4434":Muted);
         }
         public void FocusEntry(){if(IsVisible&&IsActive)entry.Focus();}
         void ShowOptions()
         {
-            var menu=new ContextMenu{FontFamily=Face,FontSize=13};
-            if(handsFree||listening||playing)Pause();
-            var gestures=new MenuItem{Header="しぐさ・表情",IsEnabled=pending==null&&!listening};
-            string[] poses=DragonLook?new[]{"happy","thinkpose","nod","fly","spin","sleep"}:
-                new[]{"happy","thinkpose","nod","fly","spin","snack","wave","stretch","bounce","sleep"};
-            string[] titles=DragonLook?new[]{"嬉しい顔","考える顔","うなずく","羽ばたく","一回転","おやすみ"}:
-                new[]{"嬉しい顔","考える顔","うなずく","羽ばたく","一回転","おやつをあげる","手を振る","のびをする","ぴょんと跳ねる","おやすみ"};
-            for(int j=0;j<poses.Length;j++){
-                string pose=poses[j];var item=new MenuItem{Header=titles[j]};item.Click+=delegate{StopAudio();move(pose);};gestures.Items.Add(item);
-            }
-            if(!DragonLook){
-                var still=new MenuItem{Header="待機中のしぐさ"};
-                for(int i=0;i<Familiar.IdleActs.Length;i++){
-                    string act=Familiar.IdleActs[i];
-                    var item=new MenuItem{Header=Familiar.IdleNames[i]};
-                    item.Click+=delegate{StopAudio();move(act);};
-                    still.Items.Add(item);
-                }
-                gestures.Items.Add(still);
-            }
-            menu.Items.Add(gestures);
-            var character=new MenuItem{Header="人格設定…",IsEnabled=CanEditPersonality};
-            character.Click+=delegate{OpenPersonality();};menu.Items.Add(character);
-            var looks=new MenuItem{Header="姿の設定…"};
-            looks.Click+=delegate{OpenLooks();};menu.Items.Add(looks);
-            var travel=new MenuItem{Header="お散歩の設定…",IsEnabled=ReadyToMove};
-            travel.Click+=delegate{OpenRoam();};menu.Items.Add(travel);
-            var voices=new MenuItem{Header="声の設定…",IsEnabled=CanLink&&!inCall};
-            voices.Click+=delegate{OpenVoiceSettings();};menu.Items.Add(voices);
-            var save=new MenuItem{Header="会話をテキストで保存…",IsEnabled=History.Count>0};
-            save.Click+=delegate{
-                var dlg=new Microsoft.Win32.SaveFileDialog{Filter="テキスト|*.txt",FileName="Tama-"+DateTime.Now.ToString("yyyyMMdd-HHmm")+".txt",OverwritePrompt=true};
-                if(dlg.ShowDialog(this)!=true)return;
-                try{
-                    var sb=new StringBuilder();
-                    for(int i=0;i<History.Count;i++)sb.AppendLine((i%2!=0?"たま　":History[i].StartsWith(GameShot.Marker,StringComparison.Ordinal)?"":"自分　")+History[i]);
-                    File.WriteAllText(dlg.FileName,sb.ToString(),new UTF8Encoding(true));SetStatus("この会話を保存しました。");
-                }catch{SetStatus("保存できませんでした。保存先を確認してください。",true);}
-            };menu.Items.Add(save);
-            var clear=new MenuItem{Header="この会話をリセット",IsEnabled=History.Count>0||held[Slot]};
-            clear.Click+=delegate{
+            if(!handsFree&&(listening||playing))StopAudio();
+            OpenMenu(Options(),options,PlacementMode.Bottom);
+        }
+        static void OpenMenu(ContextMenu menu,UIElement from,PlacementMode side)
+        {
+            menu.PlacementTarget=from;menu.Placement=side;menu.IsOpen=true;
+        }
+        ContextMenu Options()
+        {
+            var menu=Menus.Create();
+            bool idle=pending==null&&!handsFree&&!listening;
+            Action<string,Action,bool> add=(name,act,enabled)=>menu.Items.Add(Menus.Item(name,act,enabled));
+            add("人格設定…",()=>OpenPersonality(),CanEditPersonality);
+            add("姿の設定…",()=>OpenLooks(),true);
+            add("声の設定…",()=>OpenVoiceSettings(direct:DirectMode),CanLink&&!inCall);
+            add("お散歩の設定…",()=>OpenRoam(),ReadyToMove);
+            if(WithKey&&savedKey)add("API キーを変更…",ReplaceKey,idle&&watch==null);
+            menu.Items.Add(Menus.Toggle("返事を読み上げる",()=>ReadAloud(!aloud),aloud,!handsFree&&!LiveMode));
+            menu.Items.Add(Menus.Line());
+            add("この会話のメモ…"+NoteMark(),EditNote,idle);
+            add("この会話をテキストで保存…",ExportTalk,History.Count>0);
+            add("この会話をリセット…",delegate{
                 string question="今の会話をリセットしますか？"+(talks==null||DemoMode?"":"\n自動保存した分も消えます。");
                 if(MessageBox.Show(this,question,"たま",MessageBoxButton.YesNo,MessageBoxImage.Question)==MessageBoxResult.Yes)ResetTalk();
-            };
-            menu.Items.Add(clear);
-            var exit=new MenuItem{Header="たまを終了"};exit.Click+=delegate{RequestQuit();};menu.Items.Add(exit);menu.IsOpen=true;
+            },!handsFree&&(History.Count>0||held[Slot]));
+            menu.Items.Add(Menus.Line());
+            add("たまを終了",delegate{RequestQuit();},true);
+            return menu;
+        }
+        void ExportTalk()
+        {
+            var dlg=new Microsoft.Win32.SaveFileDialog{Filter="テキスト|*.txt",FileName="Tama-"+DateTime.Now.ToString("yyyyMMdd-HHmm")+".txt",OverwritePrompt=true};
+            if(dlg.ShowDialog(this)!=true)return;
+            try{
+                var sb=new StringBuilder();
+                for(int i=0;i<History.Count;i++)sb.AppendLine((i%2!=0?"たま　":History[i].StartsWith(GameShot.Marker,StringComparison.Ordinal)?"":"自分　")+History[i]);
+                File.WriteAllText(dlg.FileName,sb.ToString(),new UTF8Encoding(true));SetStatus("この会話を保存しました。");
+            }catch{SetStatus("保存できませんでした。保存先を確認してください。",true);}
         }
         internal static string Gesture(string s,bool dragon=false)
         {
