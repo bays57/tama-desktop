@@ -24,7 +24,7 @@ namespace NagiDesk
         int CallWay()
         {
             if(watch!=null)return 0;
-            if(LiveMode)return provider.SelectedIndex;
+            if(LiveMode)return ProviderId;
             try{
                 string way=Notebook.LoadPrivate(WayKey);
                 return way=="gpt-live"?4:way=="codex"&&CodexRtc.Available?5:0;
@@ -113,13 +113,13 @@ namespace NagiDesk
                 try{Notebook.SavePrivate(WayKey,way==4?"gpt-live":way==5?"codex":"");}catch(InvalidOperationException){}
             // Changing the connection ends sharing, so leave the current one alone.
             int target=way==0?written:way;
-            if(provider.SelectedIndex!=target)provider.SelectedIndex=target;
+            if(ProviderId!=target)ProviderId=target;
             if(!Ready())return;
             if(LiveMode||LocalCalls)BeginDuplex();else StartConversation();
         }
         bool HasLiveKey()
         {
-            if((provider.SelectedIndex==1||provider.SelectedIndex==4)&&key.Password.Length>0)return true;
+            if((ProviderId==1||ProviderId==4)&&key.Password.Length>0)return true;
             try{return Notebook.LoadPrivate("api-1").Length>0;}
             catch(InvalidOperationException){return false;}
         }

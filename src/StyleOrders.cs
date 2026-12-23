@@ -117,7 +117,7 @@ namespace NagiDesk
         void ListenForOrder(string previous,string message)
         {
             if(judge==null||DemoMode||closing||personalityUnreadable||!StyleOrders.Mentions(message))return;
-            heard.Enqueue(new Heard{Connection=provider.SelectedIndex,Key=key.Password,Previous=previous,Message=message});
+            heard.Enqueue(new Heard{Connection=ProviderId,Key=key.Password,Previous=previous,Message=message});
             if(judging==null)JudgeOrders();
         }
         async void JudgeOrders()
@@ -154,7 +154,7 @@ namespace NagiDesk
         static Task<string> AskJudge(int connection,string secret,string question,CancellationToken token)
         {
             if(connection==3||connection==5)return CodexChat.RunAsync(StyleOrders.Judge+"\n\n"+question,null,null,token);
-            return Brain.AskAsync(connection==2?"anthropic":"openai",secret,StyleOrders.Judge,question,token);
+            return Brain.AskAsync(ModelFor(connection),secret,StyleOrders.Judge,question,token);
         }
     }
 }

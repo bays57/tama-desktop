@@ -37,7 +37,7 @@ namespace NagiDesk
     {
         internal void TestAppearance(bool dragon){
             Action<bool,string> check=AppearanceTests.Check;
-            provider.SelectedIndex=3;
+            ProviderId=3;
             var voiceBefore=chosenStyle;
             string previous=persona,lookBefore=LookName;
             entry.Text="今の案をメモする";

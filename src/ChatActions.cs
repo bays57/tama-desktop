@@ -18,13 +18,13 @@ namespace NagiDesk
             // A tooltip on the box itself would also cover its open list.
             provider.Tag=DemoMode?"ネットにつながず、定型の返事だけで試します。":
                 sent+"を "+(UseCodex?"OpenAI":ProviderName)+" に送ります。"+
-                (UseCodex||DirectMode?"Codex の利用枠を使います。":provider.SelectedIndex==4?"1 分 0.05 米ドルです。":"使った分だけ料金がかかります。")+
+                (UseCodex||DirectMode?"Codex の利用枠を使います。":ProviderId==4?"1 分 0.05 米ドルです。":"使った分だけ料金がかかります。")+
                 (talks==null?"":"\n会話はこの PC に暗号化して自動保存します。");
         }
         // Beside the note in the settings menu.
         string NoteMark()
         {
-            try{return appearanceKey==LookKey&&Notebook.Read(provider.SelectedIndex,mode).Length>0?"　（あり）":"";}
+            try{return appearanceKey==LookKey&&Notebook.Read(ProviderId,mode).Length>0?"　（あり）":"";}
             catch(InvalidOperationException){return "　（読み込めません）";}
         }
         void EditNote()
@@ -33,12 +33,14 @@ namespace NagiDesk
             StopAudio();
             int n=History.Count;
             string last=n>=2?(History[n-2].StartsWith(GameShot.Marker,StringComparison.Ordinal)?"":"自分　")+History[n-2]+"\nたま　"+History[n-1]:"";
-            if(Notebook.Edit(this,provider.SelectedIndex,mode,last)){
+            if(Notebook.Edit(this,ProviderId,mode,last)){
                 UpdateInfo(); SetStatus("メモを更新しました。");
             }
             FocusEntry();
         }
-        string KeyId{get{return "api-"+(provider.SelectedIndex==4?1:provider.SelectedIndex);}}
+        // One key opens every connection of the same service.
+        static string KeyFor(int connection){return "api-"+(connection==4?1:connection==6?2:connection);}
+        string KeyId{get{return KeyFor(ProviderId);}}
         void LoadKey()
         {
             try{
@@ -67,8 +69,7 @@ namespace NagiDesk
             string val=key.Password.Trim();
             bool erase=savedKey&&!typedKey;
             if(!erase&&(val.Length<12||val.Contains(" ")||val.Contains("\t")||
-                ((LiveMode||provider.SelectedIndex==1)&&val.StartsWith("sk-ant-"))||
-                (provider.SelectedIndex==2&&val.StartsWith("sk-proj-")))){
+                val.StartsWith(UseClaude?"sk-proj-":"sk-ant-"))){
                 SetStatus("選択したサービスの API キーを入力してください。",true);key.Focus();return;
             }
             try{

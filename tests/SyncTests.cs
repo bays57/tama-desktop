@@ -37,10 +37,10 @@ namespace NagiDesk {
     internal sealed partial class Chat {
         internal void CheckLinks(){
             Action<bool,string> check=SyncTests.Expect;
-            provider.SelectedIndex=3;entry.Text="下書き";
+            ProviderId=3;entry.Text="下書き";
             Sync.Preview();TickLink();check(Sync.Previewing&&!Sync.Enabled,"silent preview");
             StopLink();check(!Sync.Active&&Sync.Pose.Mouth==0,"preview stop");
-            provider.SelectedIndex=5;
+            ProviderId=5;
             check(DirectMode&&LiveMode&&!WithKey&&key.Password.Length==0&&apiRow.Visibility==Visibility.Collapsed&&
                 !CanAttach&&entry.IsReadOnly&&entry.Text.Length==0&&!CanAttach,"keyless route");
             inCall=listening=handsFree=true;
@@ -51,14 +51,17 @@ namespace NagiDesk {
             LiveEvent("output","うん");LiveEvent("assistant","うん、元気だよ。");
             check(History.Count==2&&entry.Text=="","history");
             SendOrStop();check(direct==null&&CanLink&&provider.IsEnabled&&!handsFree,"stop");
-            provider.SelectedIndex=3;check(entry.Text=="下書き"&&History.Count==0,"restore draft");
-            provider.SelectedIndex=1;check(WithKey&&!LiveMode&&KeyId=="api-1","OpenAI");
+            ProviderId=3;check(entry.Text=="下書き"&&History.Count==0,"restore draft");
+            ProviderId=1;check(WithKey&&!LiveMode&&KeyId=="api-1","OpenAI");
             key.Password="fixed-local-test";
-            provider.SelectedIndex=4;check(WithKey&&LiveMode&&!DirectMode&&key.Password=="fixed-local-test"&&KeyId=="api-1","live API");
-            provider.SelectedIndex=5;check(key.Password==""&&History.Count==2,"API key not retained");
+            ProviderId=4;check(WithKey&&LiveMode&&!DirectMode&&key.Password=="fixed-local-test"&&KeyId=="api-1","live API");
+            ProviderId=5;check(key.Password==""&&History.Count==2,"API key not retained");
             SetMode(1);check(History.Count==0,"game history");
-            provider.SelectedIndex=2;check(WithKey&&!LiveMode&&KeyId=="api-2","Anthropic");
-            provider.SelectedIndex=0;check(!WithKey&&!LiveMode&&CanAttach,"demo");
+            ProviderId=2;check(WithKey&&!LiveMode&&KeyId=="api-2","Anthropic");
+            key.Password="fixed-local-claude";
+            ProviderId=6;check(WithKey&&!LiveMode&&ProviderName=="Anthropic"&&key.Password=="fixed-local-claude"&&KeyId=="api-2","one key for both Claude models");
+            ProviderId=1;check(key.Password!="fixed-local-claude"&&KeyId=="api-1","not sent to another service");
+            ProviderId=0;check(!WithKey&&!LiveMode&&CanAttach,"demo");
         }
     }
 }

@@ -28,7 +28,7 @@ namespace NagiDesk
             string id="test-panel-"+Guid.NewGuid().ToString("N");
             var host=new Chat(delegate{},null,id);
             try{
-                host.provider.SelectedIndex=0;
+                host.ProviderId=0;
                 Func<MenuItem> open=()=>(MenuItem)host.Options().Items[0];
                 CheckPersonality((string)open().Header=="人格設定…"&&open().IsEnabled,"open from the settings menu");
                 host.pending=new System.Threading.CancellationTokenSource();
@@ -96,7 +96,7 @@ namespace NagiDesk
                 try{
                     CheckPersonality(host.personalityKey.Contains(id)&&host.personalityKey!=id,"isolated personality key");
                     store=host.personalityKey;
-                    host.provider.SelectedIndex=3;
+                    host.ProviderId=3;
                     visit(host);
                 }finally{host.Finish();}
             };

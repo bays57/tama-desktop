@@ -97,10 +97,10 @@ namespace NagiDesk
 
         internal async Task TestWatching(GameWatchTests.Audio audio)
         {
-            provider.SelectedIndex=0;SetMode(1);ToggleSharing();
+            ProviderId=0;SetMode(1);ToggleSharing();
             VerifyWatch(watch==null&&status.Text.Contains("Codex"),"offline has no capture");
             // No stored API key is loaded, and no real request, capture or mic is started.
-            initializing=true;provider.SelectedIndex=1;initializing=false;SetMode(1);
+            initializing=true;ProviderId=1;initializing=false;SetMode(1);
             key.Password="local-fixture";
             var game=new GameWatchTests.Game{Front=false};
             SelectTestGame(game.Select());
@@ -201,7 +201,7 @@ namespace NagiDesk
             game=new GameWatchTests.Game();SelectTestGame(game.Select());
             SetMode(0);VerifyWatch(watch==null&&History.Count==0,"topic isolation");
             SetMode(1);SelectTestGame(game.Select());
-            provider.SelectedIndex=3;
+            ProviderId=3;
             VerifyWatch(watch==null&&History.Count==0,"provider isolation");
             SelectTestGame(game.Select());
             using(game.Gate=new ManualResetEventSlim(false)){

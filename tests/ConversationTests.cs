@@ -74,7 +74,7 @@ namespace NagiDesk
 
         internal async Task ExerciseConversation(ConversationTests.FakeVoice audio,Func<string> mood)
         {
-            provider.SelectedIndex=0;
+            ProviderId=0;
             aloud=false;
             CheckConversation(DemoMode && !IsVisible && History.Count==0,"offline, hidden, fresh");
             CheckConversation(Title=="たまと話す" && placeholder.Text.Contains("たま"),"hiragana display name");

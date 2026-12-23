@@ -210,8 +210,8 @@ namespace NagiDesk
             Action<string> delta,CancellationToken token)
         {
             string name=item==null?null:item.Name;
-            string memo=ConversationMemo(Notebook.Read(provider.SelectedIndex,mode));
-            if(!UseCodex)return Brain.StreamAsync(provider.SelectedIndex==1?"openai":"anthropic",key.Password,role,Mode,
+            string memo=ConversationMemo(Notebook.Read(ProviderId,mode));
+            if(!UseCodex)return Brain.StreamAsync(ModelFor(ProviderId),key.Password,role,Mode,
                 history,message,name,item==null?null:item.Data,token,memo,delta);
             if(speechConnection==null||speechConnection.Closed)speechConnection=new CodexStream();
             return speechConnection.Reply(CodexChat.Compose(role,Mode,history,message,name,null,memo),item,delta,token);
@@ -220,9 +220,9 @@ namespace NagiDesk
         Task<string> AttachedReply(string role,string[] history,string message,Attachment item,CancellationToken token)
         {
             string name=item==null?null:item.Name,data=item==null?null:item.Data;
-            string memo=ConversationMemo(Notebook.Read(provider.SelectedIndex,mode));
+            string memo=ConversationMemo(Notebook.Read(ProviderId,mode));
             return UseCodex?CodexChat.ReplyAsync(role,Mode,history,message,name,data,memo,token):
-                Brain.ReplyAsync(provider.SelectedIndex==1?"openai":"anthropic",key.Password,role,Mode,history,message,name,data,token,memo);
+                Brain.ReplyAsync(ModelFor(ProviderId),key.Password,role,Mode,history,message,name,data,token,memo);
         }
     }
 }

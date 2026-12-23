@@ -12,6 +12,10 @@ namespace NagiDesk
 {
     internal static class Brain
     {
+        // The service, its address and its kind of key follow from the model.
+        internal const string Astra = "gpt-6.3-astra", Opus55 = "claude-opus-5-5", Opus56 = "claude-opus-5-6";
+        private const string NoAnswer = "AIから返答が届きませんでした。別の言い方で試してみてください。";
+
         // Keep credentials on the individual request. Never follow a redirect with API headers.
         private static readonly HttpClient Client = new HttpClient(new HttpClientHandler
         {
@@ -72,20 +76,20 @@ namespace NagiDesk
             };
         }
 
-        public static Task<string> ReplyAsync(string provider, string apiKey, string persona,
+        public static Task<string> ReplyAsync(string model, string apiKey, string persona,
             string mode, string[] history, string message, string fileName, string attachment,
             CancellationToken token)
         {
-            return ReplyAsync(provider, apiKey, persona, mode, history, message, fileName, attachment, token, null);
+            return ReplyAsync(model, apiKey, persona, mode, history, message, fileName, attachment, token, null);
         }
 
         // The caller supplies only the selected provider/mode's history and notes.
         // Neither is cached here or attached to any subsequent request.
-        public static Task<string> ReplyAsync(string provider, string apiKey, string persona,
+        public static Task<string> ReplyAsync(string model, string apiKey, string persona,
             string mode, string[] history, string message, string fileName, string attachment,
             CancellationToken token, string memory)
         {
-            return SendAsync(Client, provider, apiKey, persona, mode, history, message,
+            return SendAsync(Client, model, apiKey, persona, mode, history, message,
                 fileName, attachment, token, memory);
         }
 
@@ -97,37 +101,37 @@ namespace NagiDesk
         }
 
         // An explicit client lets the offline tests exercise the complete request without a network.
-        internal static Task<string> SendAsync(HttpClient client, string provider, string apiKey,
+        internal static Task<string> SendAsync(HttpClient client, string model, string apiKey,
             string persona, string mode, string[] history, string message, string fileName,
             string attachment, CancellationToken token, string memory)
         {
-            return SendCoreAsync(client, provider, apiKey, persona, mode, history, message, fileName,
+            return SendCoreAsync(client, model, apiKey, persona, mode, history, message, fileName,
                 attachment, token, memory, null);
         }
 
         // One small question outside the conversation. No topic, history or notes are added.
-        internal static Task<string> AskAsync(string provider, string apiKey, string instructions,
+        internal static Task<string> AskAsync(string model, string apiKey, string instructions,
             string question, CancellationToken token)
         {
-            return SendAsync(Client, provider, apiKey, instructions, null, null, question, null, null, token, null);
+            return SendAsync(Client, model, apiKey, instructions, null, null, question, null, null, token, null);
         }
 
         // Incremental text in wire order. The caller marshals UI updates to the dispatcher.
-        internal static Task<string> StreamAsync(string provider, string apiKey, string persona,
+        internal static Task<string> StreamAsync(string model, string apiKey, string persona,
             string mode, string[] history, string message, string fileName, string attachment,
             CancellationToken token, string memory, Action<string> delta)
         {
             if (delta == null) throw new ArgumentNullException("delta");
-            return SendCoreAsync(Client, provider, apiKey, persona, mode, history, message, fileName,
+            return SendCoreAsync(Client, model, apiKey, persona, mode, history, message, fileName,
                 attachment, token, memory, delta);
         }
 
-        internal static async Task<string> SendCoreAsync(HttpClient client, string provider, string apiKey,
+        internal static async Task<string> SendCoreAsync(HttpClient client, string model, string apiKey,
             string persona, string mode, string[] history, string message, string fileName,
             string attachment, CancellationToken token, string memory, Action<string> delta)
         {
             token.ThrowIfCancellationRequested();
-            if (provider != "openai" && provider != "anthropic")
+            if (model != Astra && model != Opus55 && model != Opus56)
                 throw new InvalidOperationException("利用するAIを選んでください。");
             if (string.IsNullOrWhiteSpace(apiKey))
                 throw new InvalidOperationException("APIキーを入力してください。");
@@ -136,7 +140,7 @@ namespace NagiDesk
                 if (c < 33 || c > 126)
                     throw new InvalidOperationException("APIキーの文字や空白を確認してください。");
 
-            bool claude = provider == "anthropic";
+            bool claude = model != Astra;
             if ((!claude && apiKey.StartsWith("sk-ant-", StringComparison.OrdinalIgnoreCase)) ||
                 (claude && Regex.IsMatch(apiKey, @"^sk-(?:proj|svcacct|admin)-", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)))
                 throw new InvalidOperationException("別のサービスのキーのようです。AIの選択とキーを確認してください。");
@@ -173,6 +177,8 @@ namespace NagiDesk
                     {
                         request.Headers.Add("x-api-key", apiKey);
                         request.Headers.Add("anthropic-version", "2026-10-21");
+                        // When a safety check stops Opus 5.6, another Claude model answers in the same reply.
+                        if (model == Opus56) request.Headers.Add("anthropic-beta", "server-side-fallback-2026-07-01");
                     }
                     else request.Headers.Add("Authorization", "Bearer " + apiKey);
 
@@ -195,13 +201,17 @@ namespace NagiDesk
 
                     bool stream = delta != null;
                     // Thinking counts towards max_tokens, and a small question needs little of it.
-                    string payload = claude && mode == null
-                        ? json.Serialize(new { model = "claude-opus-5-5", system = instructions, messages = turns,
+                    // In a conversation, low effort also shortens the wait for the first word.
+                    string payload = model == Opus56
+                        ? json.Serialize(new { model, system = instructions, messages = turns, max_tokens = 4096,
+                            output_config = new { effort = "low" }, fallbacks = "default", stream })
+                        : claude && mode == null
+                        ? json.Serialize(new { model, system = instructions, messages = turns,
                             max_tokens = 2048, output_config = new { effort = "low" }, stream })
                         : claude
-                        ? json.Serialize(new { model = "claude-opus-5-5", system = instructions,
+                        ? json.Serialize(new { model, system = instructions,
                             messages = turns, max_tokens = 2048, stream })
-                        : json.Serialize(new { model = "gpt-6.3-astra", instructions, input = turns,
+                        : json.Serialize(new { model, instructions, input = turns,
                             reasoning = new { effort = "low" }, max_output_tokens = 2048, store = false, stream });
                     request.Content = new StringContent(payload, Encoding.UTF8, "application/json");
                     token.ThrowIfCancellationRequested();
@@ -352,6 +362,7 @@ namespace NagiDesk
                         var stop = Value((EventData)e["delta"], "stop_reason");
                         if (stop != null && stop != "end_turn" && stop != "stop_sequence" && stop != "refusal")
                             throw new StreamFailure(Invalid);
+                        if (stop == "refusal" && answer.Length == 0) throw new StreamFailure(NoAnswer);
                     }
                     else if (type == "message_stop") return Finish();
                 }
@@ -441,7 +452,7 @@ namespace NagiDesk
                 throw new InvalidOperationException("回答が長くなり上限に達しました。質問を分けてみてください。");
             string reply = text.ToString().Trim();
             if (reply.Length == 0)
-                throw new InvalidOperationException("AIから返答が届きませんでした。別の言い方で試してみてください。");
+                throw new InvalidOperationException(NoAnswer);
             return reply;
         }
 

@@ -73,7 +73,7 @@ namespace NagiDesk
         internal async Task ExerciseCotton(CottonVoiceTests.Worker worker,Func<CottonVoiceTests.Player> output,Func<string> mood)
         {
             Action<bool,string> check=CottonVoiceTests.Check;
-            provider.SelectedIndex=0;
+            ProviderId=0;
             check(DemoMode&&!IsVisible&&localMic==null,"isolated demo");
             var chunk=new byte[960];
             aloud=true;entry.Text="こんにちは";Submit();

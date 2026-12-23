@@ -315,7 +315,7 @@ namespace NagiDesk
         internal async Task TestSharedCall(CodexStreamTests.Speaker audio)
         {
             Action<bool,string> check=CodexStreamTests.Check;
-            initializing=true;provider.SelectedIndex=3;initializing=false;SetMode(1);
+            initializing=true;ProviderId=3;initializing=false;SetMode(1);
             Color color=Color.Teal;bool open=true;
             Func<GameWatch> game=()=>new GameWatch("test-game",false,0,()=>open,()=>true,delegate{
                 using(var bitmap=new Bitmap(320,180)){

@@ -15,10 +15,10 @@ namespace NagiDesk
     {
         void PickGame()
         {
-            int source=provider.SelectedIndex;
+            int source=ProviderId;
             var picker=new GamePicker(this,false);
             if(picker.ShowDialog()!=true||closing||!IsVisible||WindowState==WindowState.Minimized||
-               source!=provider.SelectedIndex||!CanShare||DemoMode||attachment!=null||
+               source!=ProviderId||!CanShare||DemoMode||attachment!=null||
                Sync.Active||!Ready())return;
             if(!picker.Target.IsValid){
                 SetStatus("選んだゲームの状態が変わりました。もう一度選び直してください。",true);return;

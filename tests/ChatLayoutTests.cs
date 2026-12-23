@@ -39,6 +39,7 @@ namespace NagiDesk
             try{
                 var voice=new Quiet();
                 chat=new Chat(delegate{},voice,id);
+                chat.CheckConnections();
                 chat.CheckControls();
                 chat.CheckKeyRow();
                 chat.CheckCallWay(voice);
@@ -48,7 +49,7 @@ namespace NagiDesk
                     var sized=new Chat(delegate{},new Quiet(),id);
                     try{sized.CheckEdges(scale);}finally{sized.Finish();}
                 }
-                Console.WriteLine("PASS: chat controls by state, API key row, call choices, settings and pet menus, whole controls at 100 to 200 %.");
+                Console.WriteLine("PASS: list of connections, chat controls by state, API key row, call choices, settings and pet menus, whole controls at 100 to 200 %.");
                 return 0;
             }catch(Exception e){Console.Error.WriteLine(e);return 1;}
             finally{
@@ -64,9 +65,32 @@ namespace NagiDesk
         static void Check(bool ok,string name){ChatLayoutTests.Check(ok,name);}
         static bool Shown(UIElement element){return ChatLayoutTests.Shown(element);}
 
+        internal void CheckConnections()
+        {
+            // Earlier versions stored conversations, notes and keys under these numbers.
+            string[] names={"オフラインデモ","GPT-6.3 Astra  ·  API","Claude Opus 5.5  ·  API","GPT-6.3 Astra  ·  Codex",
+                "GPT-Live 1.2  ·  API 通話","Codex  ·  直接通話（試験版）","Claude Opus 5.6  ·  API"};
+            var list=provider.Items.Cast<Connection>().ToList();
+            Check(list.OrderBy(item=>item.Number).Select(item=>item.Name).SequenceEqual(names)&&names.Length*2==Slots,"every number keeps its connection");
+            Check(ModelFor(1)=="gpt-6.3-astra"&&ModelFor(2)=="claude-opus-5-5"&&ModelFor(6)=="claude-opus-5-6","the model behind each name");
+            initializing=true;
+            foreach(var item in list){
+                provider.SelectedItem=item;Check(ProviderId==item.Number,"chosen by hand");
+                provider.SelectedItem=null;ProviderId=item.Number;Check(provider.SelectedItem==item,"chosen by number");
+            }
+            initializing=false;
+            Check(list.FindIndex(item=>item.Number==6)+1==list.FindIndex(item=>item.Number==2),"the newer Claude comes first");
+            Check(list.Skip(5).All(item=>item.Note.StartsWith("通話専用",StringComparison.Ordinal)),"voice-only connections come last");
+            provider.ApplyTemplate();
+            var view=(Border)((Popup)provider.Template.FindName("PART_Popup",provider)).Child;
+            view.Measure(new Size(Double.PositiveInfinity,Double.PositiveInfinity));view.Arrange(new Rect(view.DesiredSize));view.UpdateLayout();
+            var scroller=((DockPanel)view.Child).Children.OfType<ScrollViewer>().Single();
+            Check(scroller.ExtentHeight>=list.Count&&scroller.ScrollableHeight==0,"the whole list is in view");
+        }
+
         internal void CheckControls()
         {
-            provider.SelectedIndex=0;
+            ProviderId=0;
             foreach(int topic in new[]{0,1}){
                 SetMode(topic);
                 Check(Shown(hands)&&Shown(attach)&&Shown(mike)&&!Shown(typing)&&(string)send.Content=="送信","text controls");
@@ -90,17 +114,17 @@ namespace NagiDesk
             SendOrStop();
             Check(!inCall&&Shown(hands)&&(string)send.Content=="送信","after a call");
 
-            provider.SelectedIndex=3;provider.SelectedIndex=5;
+            ProviderId=3;ProviderId=5;
             Check(!Shown(hands)&&!Shown(attach)&&!Shown(shareGame)&&Shown(typing)&&(string)send.Content=="通話開始","voice-only connection");
             LeaveLive();
-            Check(provider.SelectedIndex==3&&!Shown(typing)&&Shown(hands),"back to the connection for typing");
-            provider.SelectedIndex=0;
+            Check(ProviderId==3&&!Shown(typing)&&Shown(hands),"back to the connection for typing");
+            ProviderId=0;
         }
 
         internal void CheckKeyRow()
         {
             // The handler would load the user's own key.
-            initializing=true;provider.SelectedIndex=1;initializing=false;SetMode(0);
+            initializing=true;ProviderId=1;initializing=false;SetMode(0);
             Check(Shown(apiRow)&&(string)keep.Content=="保存","asks for a missing key");
             Check(ChatLayoutTests.Find(Options(),"API キー")==null,"nothing to change yet");
             key.Password="local-fixture";savedKey=true;typedKey=false;ShowKey();
@@ -114,7 +138,7 @@ namespace NagiDesk
             Check(Shown(apiRow)&&status.Text.StartsWith("認証"),"opened when the key was refused");
             key.Password="another-fixture";
             Check(Shown(apiRow)&&(string)keep.Content=="保存","a new key replaces the old one");
-            initializing=true;provider.SelectedIndex=0;initializing=false;key.Clear();savedKey=editKey=false;SetMode(0);
+            initializing=true;ProviderId=0;initializing=false;key.Clear();savedKey=editKey=false;SetMode(0);
             Check(!Shown(apiRow),"no key offline");
         }
 
@@ -126,9 +150,9 @@ namespace NagiDesk
             watch=new GameWatch("sample",false,0,()=>true,()=>true,()=>null,null);
             Check(CallWay()==0&&CallPolicy(0).Contains("共有中の画面"),"sharing keeps the current connection");
             watch=null;
-            provider.SelectedIndex=5;Check(CallWay()==5,"already on a voice-only connection");
+            ProviderId=5;Check(CallWay()==5,"already on a voice-only connection");
             StartCall(0);
-            Check(provider.SelectedIndex==0&&handsFree&&audio.Automatic==1&&Notebook.LoadPrivate(WayKey)=="","call on the connection for typing");
+            Check(ProviderId==0&&handsFree&&audio.Automatic==1&&Notebook.LoadPrivate(WayKey)=="","call on the connection for typing");
             Pause();
         }
 
@@ -156,14 +180,14 @@ namespace NagiDesk
                 CheckWhole(sheet," cut at "+scale*100+" %: "+state);
             };
             foreach(int connection in new[]{0,3})foreach(int topic in new[]{0,1}){
-                provider.SelectedIndex=connection;SetMode(topic);look("connection "+connection+", topic "+topic);
+                ProviderId=connection;SetMode(topic);look("connection "+connection+", topic "+topic);
             }
             StageItem(new Attachment{Name="sample.cs",Data="x"},false);look("attachment");RemoveAttachment();
             watch=new GameWatch("sample",false,0,()=>true,()=>true,()=>null,null);Controls();look("sharing");watch=null;
             Controls();syncRow.Visibility=Visibility.Visible;look("following the official app");
             handsFree=listening=true;Controls();look("call");handsFree=listening=false;
-            provider.SelectedIndex=5;look("voice-only connection");
-            initializing=true;provider.SelectedIndex=1;initializing=false;SetMode(0);look("key");
+            ProviderId=5;look("voice-only connection");
+            initializing=true;ProviderId=1;initializing=false;SetMode(0);look("key");
         }
         static void CheckWhole(DependencyObject part,string where)
         {
