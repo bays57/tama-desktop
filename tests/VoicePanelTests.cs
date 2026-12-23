@@ -11,7 +11,7 @@ namespace NagiDesk
             var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
             Chat host=null;
             try{
-                host=new Chat(delegate{});
+                host=new Chat(delegate{},null,"test-voice-panel-"+Guid.NewGuid().ToString("N"));
                 host.ExerciseVoicePanel(args.Length==1&&args[0]=="--cached");
                 Console.WriteLine("PASS: K and six native previews, switching, stop, cancel, local choice and fake output.");
                 return 0;

@@ -15,13 +15,15 @@ namespace NagiDesk
         Border ReplyVoicePanel(double width,bool call,bool directCall=false,Action<bool> changed=null){
             var content=new StackPanel();
             var row=new DockPanel();
-            string nativeName=directCall?"Codex 標準":"Windows";
+            bool reo=Body==Look.Reo;
+            string voiceName=reo?ReoSpeech.Name:"わたあめ";
+            string nativeName=directCall?(reo?"Codex の声":"Codex 標準"):"Windows";
             string scope=directCall?"直接通話の声":"返事の声";
             var title=Label(scope,13,Ink,true);
             var note=Label("",12,Muted);
             var choices=new UniformGrid{Columns=2};
             Action<bool> choose=null;
-            var cotton=Btn("わたあめ",()=>choose(true));
+            var cotton=Btn(voiceName,()=>choose(true));
             var native=Btn(nativeName,()=>choose(false));
             cotton.Padding=native.Padding=new Thickness(6,3,6,3);
             Pad(cotton,0,0,3,0);Pad(native,3,0,0,0);
@@ -29,33 +31,36 @@ namespace NagiDesk
             if(width<(call?360:480)){
                 Pad(title,0,0,0,6);Place(row,title,Dock.Top);row.Children.Add(choices);
             }else{
-                choices.Width=228;Place(row,choices,Dock.Right);row.Children.Add(title);
+                choices.Width=reo?272:228;Place(row,choices,Dock.Right);row.Children.Add(title);
             }
             content.Children.Add(row);
             Pad(note,0,5,0,0);content.Children.Add(note);
-            Func<bool> enabled=()=>directCall?DirectCotton.Enabled:CottonSettings.Enabled;
+            Func<bool> enabled=()=>reo?ReoSpeech.Enabled(directCall):directCall?DirectCotton.Enabled:CottonSettings.Enabled;
             Action refresh=delegate{
                 bool available=CottonSettings.Available;
                 bool useCotton=available&&enabled();
                 Pick(cotton,useCotton);Pick(native,!useCotton);
                 cotton.IsEnabled=available;
-                cotton.Content=useCotton?"✓  わたあめ":"わたあめ";
+                cotton.Content=(useCotton?"✓  ":"")+voiceName;
                 native.Content=(useCotton?"":"✓  ")+nativeName;
-                AutomationProperties.SetName(cotton,scope+"　わたあめ"+(useCotton?"　選択中":""));
+                AutomationProperties.SetName(cotton,scope+"　"+voiceName+(useCotton?"　選択中":""));
                 AutomationProperties.SetName(native,scope+"　"+nativeName+(!useCotton?"　選択中":""));
                 note.Foreground=B(Muted);
-                if(!available)note.Text="わたあめの音声エンジンが見つからないため、"+nativeName+" の声を使います。";
+                if(reo&&!useCotton)note.Text=(available?"":"少年声の合成には音声エンジンが必要です。")+
+                    (directCall?"Codex の声に少年らしい抑揚と高さを加えます。":"Windows の日本語音声の高さと速さを調整します。");
+                else if(!available)note.Text="わたあめの音声エンジンが見つからないため、"+nativeName+" の声を使います。";
                 else if(directCall)note.Text=useCotton?
                     "Codex の返答字幕をこの PC の GPU で読み上げます。初回の準備と音声合成に時間がかかります。イヤホンをおすすめします。":
                     "Codex の音声をそのまま受け取ります。会話の速さを優先するときにおすすめです。";
-                else note.Text="わたあめは GPU を使い、初回の準備に時間がかかります。ゲームが重いときは Windows がおすすめです。";
+                else note.Text=voiceName+"は GPU を使い、初回の準備に時間がかかります。ゲームが重いときは Windows がおすすめです。";
             };
             choose=delegate(bool useCotton){
                 if(closing)return;
                 if(useCotton&&!CottonSettings.Available){refresh();return;}
                 if(useCotton==enabled()){refresh();return;}
                 try{
-                    if(directCall)DirectCotton.SetEnabled(useCotton);
+                    if(reo)ReoSpeech.SetEnabled(directCall,useCotton);
+                    else if(directCall)DirectCotton.SetEnabled(useCotton);
                     else CottonSettings.SetEnabled(useCotton);
                 }
                 catch(Exception){
@@ -67,7 +72,7 @@ namespace NagiDesk
                 if(!directCall&&!useCotton&&local!=null)local.ReleaseCotton();
                 refresh();
                 if(changed!=null)changed(useCotton);
-                SetStatus(scope+"を「"+(useCotton?"わたあめ":nativeName)+"」にしました。");
+                SetStatus(scope+"を「"+(useCotton?voiceName:nativeName)+"」にしました。");
             };
             refresh();
             return new Border{Child=content,Background=B("#F2F1F9"),BorderBrush=B("#DFDDEB"),
@@ -162,7 +167,7 @@ namespace NagiDesk
 
             // Opening the local gallery never contacts Codex, including for account metadata.
             internal async void ShowVoiceTab(bool direct){
-                if(busy||closed||(direct&&galleryOnly))return;
+                if(reo||busy||closed||(direct&&galleryOnly))return;
                 if(directTab!=direct)StopPreview();
                 directTab=direct;
                 galleryPage.Visibility=direct?Visibility.Collapsed:Visibility.Visible;

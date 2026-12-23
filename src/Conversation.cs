@@ -10,7 +10,10 @@ namespace NagiDesk
     internal sealed partial class Chat
     {
         const int MaxTurns=10;
-        const string ExpressionHint="\n返事の気分を表情で示したいときだけ、先頭に [happy]（喜ぶ）、[think]（考え込む）、[nod]（うなずく）のどれか一つを付けて。毎回は不要。その後は発言だけを書いて。";
+        string ExpressionHint{get{
+            string extra=Body==Look.Reo?"、[reoProud]（胸を張る）、[reoHero]（ヒーロー飛び）、[reoCross]（腕組み）、[reoRoar]（小さな雄叫び）":"";
+            return "\n返事の気分を表情で示したいときだけ、先頭に [happy]（喜ぶ）、[think]（考え込む）、[nod]（うなずく）"+extra+"のどれか一つを付けて。毎回は不要。その後は発言だけを書いて。";
+        }}
         const string SpokenHint="\n今は音声で会話している。読み上げやすい短い日本語で、まずは一息で言える長さのひとことを返して。";
         int session;
         void Controls()
@@ -34,10 +37,12 @@ namespace NagiDesk
             send.ToolTip=handsFree?"Esc でも終了できます。":LiveMode||busy?null:"Enter でも送信できます。改行は Shift ＋ Enter です。";
             shut.ToolTip="会話画面を閉じる"+(handsFree?"（通話は続きます）":watch!=null?"（画面の共有は止まります）":"");
             SharingControls(editable);
+            AccessControls(editable);
             RefreshLink();
         }
         public void Pause()
         {
+            developing=false;
             StopWatching();
             var op=pending;pending=null;if(op!=null)op.Cancel();
             StopAudio();
@@ -50,6 +55,7 @@ namespace NagiDesk
         }
         void StopAudio()
         {
+            if(handsFree&&!OnScreen)webAllowed=false;
             ++session;EndDuplex();voice.Stop();handsFree=listening=playing=false;
             Controls();move("idle");SetStatus();
         }
@@ -85,6 +91,9 @@ namespace NagiDesk
         }
         bool Ready()
         {
+            if(UsePlan&&!ClaudePlan.Available){
+                SetStatus("Claude Code をインストールし、Claude プランでログインしてください。API には切り替えません。",true);return false;
+            }
             if(DirectMode&&!CodexRtc.Available){
                 SetStatus("Codex と音声エンジンが必要です。voice フォルダーの install-rtc.ps1 を確認してください。",true);return false;
             }
@@ -159,12 +168,16 @@ namespace NagiDesk
             if(!closing&&session==id&&handsFree)HearTurn();
         }
         void SendOrStop(){if(handsFree||pending!=null)Pause();else if(LiveMode)ToggleConversation();else Submit();}
-        static string TakeExpression(ref string text)
+        string TakeExpression(ref string text)
         {
-            var match=Regex.Match(text,@"^\s*\[(happy|think|nod)\]\s*",RegexOptions.IgnoreCase);
+            var match=Regex.Match(text,@"^\s*\[(happy|think|nod|reoProud|reoHero|reoCross|reoRoar)\]\s*",RegexOptions.IgnoreCase);
             if(!match.Success)return null;
-            text=text.Substring(match.Length).Trim();
             string value=match.Groups[1].Value.ToLowerInvariant();
+            if(value.StartsWith("reo",StringComparison.Ordinal)){
+                if(Body!=Look.Reo)return null;
+                value=Array.Find(Familiar.ReoActs,key=>String.Equals(key,value,StringComparison.OrdinalIgnoreCase));
+            }
+            text=text.Substring(match.Length).Trim();
             return value=="think"?"thinkpose":value;
         }
         async void Submit()
@@ -179,11 +192,11 @@ namespace NagiDesk
             CancelSuggestion();
             if(!handsFree)StopAudio();
             var op=new CancellationTokenSource();pending=op;
-            Controls();SetStatus(Body.Who+"が考えています…　·　Esc で中止");move("think");
+            Controls();SetStatus(Body.Who+(CanSearch(attachment)?"が考えています…　Web 検索を許可中　·　Esc で中止":"が考えています…　·　Esc で中止"));move("think");
             try{
                 // Start eating when offered, even if the answer takes longer.
                 // Its own clock lets us release the thinking/speaking state normally.
-                string request=Gesture(msg,DragonLook);
+                string request=Gesture(msg,Body);
                 if(request=="snack")move(request);
                 if(!handsFree&&aloud)PrepareSpeech();
                 var a=attachment;

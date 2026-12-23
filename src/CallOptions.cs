@@ -9,7 +9,7 @@ namespace NagiDesk
 {
     internal sealed partial class Chat
     {
-        bool speakerMode,masculine;
+        bool speakerMode,masculine,reoMasculine;
         void LiveIntro()
         {
             Message(Body.OnPhone,false);
@@ -23,7 +23,7 @@ namespace NagiDesk
         string WayKey{get{return appearanceKey==LookKey?"call-way-v1":appearanceKey+"-call";}}
         int CallWay()
         {
-            if(watch!=null)return 0;
+            if(watch!=null||UsePlan||webAllowed)return 0;
             if(LiveMode)return ProviderId;
             try{
                 string way=Notebook.LoadPrivate(WayKey);
@@ -59,8 +59,8 @@ namespace NagiDesk
             Action show=delegate{
                 settings.Children.Clear();
                 if(way==4){
-                    var low=new CheckBox{Content="低めの声で話す（Shida）",FontSize=13,Foreground=B(Ink),IsChecked=masculine};
-                    low.Click+=delegate{masculine=low.IsChecked==true;};settings.Children.Add(low);
+                    var low=new CheckBox{Content="低めの声で話す（Shida）",FontSize=13,Foreground=B(Ink),IsChecked=Body==Look.Reo?reoMasculine:masculine};
+                    low.Click+=delegate{if(Body==Look.Reo)reoMasculine=low.IsChecked==true;else masculine=low.IsChecked==true;};settings.Children.Add(low);
                 }else{
                     settings.Children.Add(ReplyVoicePanel(win.Width-44,true,way==5));
                     if(way==5){
@@ -130,7 +130,9 @@ namespace NagiDesk
             if(way==5)return "マイクの音声と、"+Body.Who+"の設定、通話用のメモ・直近6往復を OpenAI に送ります。"+end+CallLimit;
             string text=(LocalCalls?"声はこの PC で文字にします。":"一言ずつ聞き取って文字にします。")+
                 (written==0?"外部には送りません。":"その文とメモ・直近6往復を "+(written==3?"OpenAI に送り、Codex の利用枠を使います。":
+                    written==7?"Anthropic に送り、Claude の契約枠を使います。":
                     (written==1?"OpenAI":"Anthropic")+" に送り、送信ごとに API 料金がかかります。"));
+            if(webAllowed)text+="\nWeb 検索を許可中です。画面共有中は検索しません。";
             if(watch!=null)text+="共有中の画面も質問ごとに送"+(LocalCalls?"ります。共有だけ止めることも、始め直すこともできます。":"り、")+"通話を終えると共有も止まります。";
             return text+end+(LocalCalls?watch!=null?"開始から 30 分で自動で終わります。":
                 "開始から 30 分たつか、会話画面が手前のまま無言が 90 秒続くと、自動で終わります。":

@@ -53,7 +53,7 @@ namespace NagiDesk
         private SpeechSynthesizer speaker;
         private DispatcherTimer timeout;
         private long generation;
-        private bool disposed;
+        private bool disposed, reo;
         private readonly Stopwatch visemeClock = new Stopwatch();
         private double aperture, nextAperture, duration;
 
@@ -87,7 +87,7 @@ namespace NagiDesk
         }
 
         public Voice(Dispatcher dispatcher)
-            : this(dispatcher,()=>CottonSettings.Enabled,()=>new CottonWorker(),
+            : this(dispatcher,null,null,
                 (started,finished,error)=>new CottonPlayer(started,finished,error)) {}
 
         internal Voice(Dispatcher dispatcher, Func<bool> enabled, Func<ICottonWorker> worker,
@@ -98,9 +98,21 @@ namespace NagiDesk
             cottonEnabled=enabled;makeWorker=worker;makePlayer=player;
         }
 
+        internal void SetReo(bool value)
+        {
+            dispatcher.VerifyAccess();
+            if(reo==value)return;
+            Stop();
+            ReleaseCotton();
+            reo=value;
+        }
+        private bool UseLocal
+        {
+            get{return cottonEnabled!=null?cottonEnabled():reo?ReoSpeech.Enabled(false):CottonSettings.Enabled;}
+        }
         private ICottonWorker Worker
         {
-            get { if (cotton == null) cotton=makeWorker(); return cotton; }
+            get { if (cotton == null) cotton=makeWorker!=null?makeWorker():new CottonWorker(reo); return cotton; }
         }
 
         // Warming is optional. Speak retries any failed launch and reports errors there.
@@ -108,7 +120,7 @@ namespace NagiDesk
         {
             dispatcher.VerifyAccess();
             if (disposed || playback != null) return;
-            try { if (cottonEnabled()) Worker.Prepare(); }
+            try { if (UseLocal) Worker.Prepare(); }
             catch (Exception) { ReleaseCotton(); }
         }
 
@@ -139,7 +151,7 @@ namespace NagiDesk
             }
 
             bool enabled;
-            try { enabled=cottonEnabled(); }
+            try { enabled=UseLocal; }
             catch (Exception) {
                 Complete(id,()=>error("読み上げの設定を確認できません。声の設定を開いてください。"));
                 return;
@@ -184,7 +196,8 @@ namespace NagiDesk
                     else
                         Complete(id, finished);
                 };
-                speaker.SpeakAsync(text);
+                if(reo)speaker.SpeakSsmlAsync(ReoSpeech.WindowsLine(text));
+                else speaker.SpeakAsync(text);
                 started();
             }
             catch (Exception)
@@ -195,8 +208,8 @@ namespace NagiDesk
 
         private void SpeakCotton(long id,string text,Action started,Action finished,Action<string> error)
         {
-            const string problem="わたあめの音声を作れませんでした。声の設定で音声エンジンを確認してください。";
-            const string output="わたあめの音声を再生できません。Windows の出力先を確認してください。";
+            const string problem="音声を作れませんでした。声の設定で音声エンジンを確認してください。";
+            const string output="音声を再生できません。Windows の出力先を確認してください。";
             if (Brain.LooksLikeApiKey(text)) {
                 Complete(id,()=>error("API キーらしき文字列が含まれるため、読み上げを止めました。"));
                 return;
@@ -234,7 +247,7 @@ namespace NagiDesk
         public bool SuspendPlayback()
         {
             if(playback!=null){
-                try{playback.Pause();}catch(Exception){playbackError("わたあめの音声を一時停止できませんでした。");}
+                try{playback.Pause();}catch(Exception){playbackError("音声を一時停止できませんでした。");}
                 return true;
             }
             if(speaker==null)return false;
@@ -243,7 +256,7 @@ namespace NagiDesk
         public void ResumePlayback()
         {
             if(playback!=null){
-                try{playback.Resume();}catch(Exception){playbackError("わたあめの音声を再開できませんでした。");}
+                try{playback.Resume();}catch(Exception){playbackError("音声を再開できませんでした。");}
                 return;
             }
             if(speaker!=null)try{speaker.Resume();}catch{}

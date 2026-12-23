@@ -25,6 +25,7 @@ namespace NagiDesk
         readonly LiveCaptions captions;
         readonly Func<Action,Action,Action<string>,ICottonPlayer> makeVoice;
         DirectSpeech speech;
+        string localVoice="わたあめ";
         bool transportReady,voiceReady;
         volatile bool cotton;
         string userSource,replySource;
@@ -68,9 +69,11 @@ namespace NagiDesk
             time.Start();timer.Start();
             try{
                 if(cotton){
-                    var worker=new CottonWorker();
+                    bool reo=style==VoiceStyle.Reo;
+                    if(reo)localVoice=ReoSpeech.Name;
+                    var worker=new CottonWorker(reo);
                     speech=new DirectSpeech(worker,makeVoice,Fail);
-                    update("state","わたあめと Codex を準備中…");
+                    update("state",localVoice+"と Codex を準備中…");
                     worker.PrepareDirect(delegate{voiceReady=true;TryConnect();},Fail);
                 }
                 var start=new ProcessStartInfo(Python,"-I -u \""+Script+"\""){
@@ -201,7 +204,7 @@ namespace NagiDesk
         }
         void Connected(){
             transportReady=true;
-            if(cotton&&!voiceReady)update("state","Codex 接続済み　·　わたあめを準備中…");
+            if(cotton&&!voiceReady)update("state","Codex 接続済み　·　"+localVoice+"を準備中…");
             TryConnect();
         }
         void TryConnect(){
@@ -213,7 +216,7 @@ namespace NagiDesk
                 if(disposed){output.Dispose();return;}
                 Volatile.Write(ref media,output);
                 connected=true;time.Restart();
-                update("connected",cotton?"わたあめで接続しました。話しかけてください。":"Codex に接続しました。話しかけてください。");
+                update("connected",cotton?localVoice+"で接続しました。話しかけてください。":"Codex に接続しました。話しかけてください。");
             }catch{
                 if(output!=null&&media!=output)try{output.Dispose();}catch{}
                 Finish(true,"マイクまたはスピーカーを開けません。Windows の音声設定を確認してください。");
@@ -229,7 +232,7 @@ namespace NagiDesk
             if(speech!=null){
                 speech.Tick(now);
                 if(firstRemote>=0&&remoteVoiceMs>=270&&now-firstRemote>2700&&lastSubtitle<firstRemote){
-                    Finish(true,"Codex の返事の字幕が届きません。再接続するか「Codex 標準」を選んでください。");return;
+                    Finish(true,"Codex の返事の字幕が届きません。再接続するか、直接通話の声を Codex に切り替えてください。");return;
                 }
             }
             if(Mouth>.025)lastSpeech=now;
@@ -238,7 +241,7 @@ namespace NagiDesk
             update("meter","");
             if(lastSecond!=now/1000){
                 lastSecond=now/1000;
-                update("state",String.Format(cotton?"Codex　·　わたあめ　{0:00}:{1:00}　·　Esc で終了":"Codex で通話中　{0:00}:{1:00}　·　Esc で終了",lastSecond/60,lastSecond%60));
+                update("state",String.Format(cotton?"Codex　·　"+localVoice+"　{0:00}:{1:00}　·　Esc で終了":"Codex で通話中　{0:00}:{1:00}　·　Esc で終了",lastSecond/60,lastSecond%60));
             }
             string reason=captions.Tick(now);
             if(reason!=null)Finish(false,reason);

@@ -21,7 +21,7 @@ namespace NagiDesk
         internal static readonly Look
             Cloud=new Look("cloud","星雲の子","雲の姿の、たま"){Greeting="おかえり。雲の上、ひとり分あけといたよ。"},
             Dragon=new Look("dragon","青晶の竜","竜の姿の、たま"){Greeting="おかえり。しっぽ、どけとくね。ここ座る？"},
-            Reo=new Look("reo","れお","強気で、忖度なし"){Who="れお",Me="俺",
+            Reo=new Look("reo","れお","太陽宇宙タイプ"){Who="れお",Me="俺",
                 Greeting="来たか。で、今日は何の話だ？　思ったことは、そのまま言うからな。",
                 AtWork="見せてみろ。つまらなかったら、つまらないって言うからな。",
                 OnPhone="おう、聞こえてる。俺が話してる途中でも、割り込んでいいぞ。",

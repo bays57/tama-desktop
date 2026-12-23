@@ -14,9 +14,11 @@ try {
     $cscArgs += @("/reference:$framework\System.Runtime.dll",
         "/reference:$env:SystemRoot\System32\WinMetadata\Windows.Graphics.winmd",
         "/reference:$env:SystemRoot\System32\WinMetadata\Windows.Foundation.winmd")
-    foreach ($res in 'Star.png','Tama-Smile.png','Tama.mesh','Tama.trim','StarRest.png','StarJoy.png','StarThink.png','Dragon.png','Dragon.mesh','Reo.png','ReoJoy.png','ReoRest.png','ReoThink.png') { $cscArgs += "/resource:art\$res,$res" }
+    foreach ($res in 'Star.png','Tama-Smile.png','Tama.mesh','Tama.trim','StarRest.png','StarJoy.png','StarThink.png','Dragon.png','Dragon.mesh',
+                      'Solar.mesh','Solar.png','SolarRest.png','SolarJoy.png','SolarFold.png','SolarPaws.png') { $cscArgs += "/resource:art\$res,$res" }
     $cscArgs += @('/win32icon:src\Tama.ico','/resource:src\Tama.ico,Tama.ico')
     $cscArgs += '/resource:voice\designs.json,TamaVoices.json'
+    $cscArgs += @('/resource:voice\Reo.wav,TamaVoice.Reo.wav','/resource:voice\cotton.py,CottonScript')
     foreach ($id in 'ABCDEFGHIJKLMNOP'.ToCharArray()) {
         $cscArgs += "/resource:voice\designs\$id.wav,TamaVoice.$id.wav"
     }
@@ -31,7 +33,7 @@ try {
                 if ($LASTEXITCODE -ne 0) { throw 'Insufficient uninterrupted motion for measurement.' }
                 return
             }
-            foreach ($suite in 'GameWatchTests','GameFramesTests','GameWindowTests','ApiTests','AttachmentTests','ConversationTests','ChatLayoutTests','PcmTests','RealtimeTests','DuplexTests','CodexStreamTests','CodexMeterTests','SyncTests','DirectSessionTests','VoiceFxTests','VoiceSettingsTests','VoiceStyleTests','VoicePlayerTests','VoicePanelTests','DesignGalleryTests','CottonPlayerTests','CottonVoiceTests','DirectCottonTests','LookDialogueTests','SharedTalkTests','PersonalityTests','MemoryTests','AppearanceTests','RoamingTests','StarMotionTests','StarIdleTests') {
+            foreach ($suite in 'ReoGestureTests','ReoSpeechTests','ClaudePlanTests','ProjectStageTests','AccessTests','GameWatchTests','GameFramesTests','GameWindowTests','ApiTests','AttachmentTests','ConversationTests','ChatLayoutTests','PcmTests','RealtimeTests','DuplexTests','CodexStreamTests','CodexMeterTests','SyncTests','DirectSessionTests','VoiceFxTests','VoiceSettingsTests','VoiceStyleTests','VoicePlayerTests','VoicePanelTests','DesignGalleryTests','CottonPlayerTests','CottonVoiceTests','DirectCottonTests','LookDialogueTests','SharedTalkTests','PersonalityTests','MemoryTests','AppearanceTests','RoamingTests','StarMotionTests','StarIdleTests') {
                 & $compiler @testArgs '/target:exe' "/main:NagiDesk.$suite" "/out:$testFile" 'src\*.cs' "tests\$suite.cs"
                 if ($LASTEXITCODE -ne 0) { throw "$suite compiler error" }
                 & $testFile

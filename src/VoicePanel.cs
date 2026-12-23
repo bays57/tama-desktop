@@ -60,6 +60,8 @@ namespace NagiDesk
             readonly Border directPicker;
             readonly TextBlock cottonStatus=Label("",12,Muted);
             readonly Button cottonListen;
+            readonly bool reo;
+            Button reoListen;
             bool directK;
             readonly Border[] cards=new Border[VoiceStyle.All.Length];
             readonly Ellipse[] dots=new Ellipse[VoiceStyle.All.Length];
@@ -72,10 +74,11 @@ namespace NagiDesk
             internal VoiceDialog(Chat owner,bool example,bool galleryOnly=false){
                 this.galleryOnly=galleryOnly;
                 host=owner;
+                reo=owner.Body==Look.Reo&&!galleryOnly;
                 if(!example&&!galleryOnly)Owner=owner;
                 Title="声の設定";ShowInTaskbar=galleryOnly;FontFamily=Face;
                 WindowStartupLocation=galleryOnly?WindowStartupLocation.CenterScreen:WindowStartupLocation.CenterOwner;
-                Width=Math.Min(652,SystemParameters.WorkArea.Width);
+                Width=Math.Min(reo?508:652,SystemParameters.WorkArea.Width);
                 MaxHeight=SystemParameters.WorkArea.Height;
                 SizeToContent=SizeToContent.Height;
                 KeepOnScreen(this);
@@ -90,11 +93,17 @@ namespace NagiDesk
                 RenderOptions.SetBitmapScalingMode(icon,BitmapScalingMode.HighQuality);
                 Pad(icon,0,0,12,0);Place(top,icon,Dock.Left);
                 var title=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-                title.Children.Add(Label(owner.Body==Look.Reo?"れおの声（たまと共通）":"たまの声",19,Page,true));
+                title.Children.Add(Label(reo?"れおの声":"たまの声",19,Page,true));
                 Pad(saved,0,3,0,0);title.Children.Add(saved);top.Children.Add(title);
                 var header=new Border{Child=top,Background=B(Ink),Padding=new Thickness(15,7,12,7),CornerRadius=new CornerRadius(15,15,0,0)};
                 header.MouseLeftButtonDown+=delegate{if(Mouse.LeftButton==MouseButtonState.Pressed)DragMove();};
                 Place(layout,header,Dock.Top);
+                player=new VoicePlayer(level=>host.previewMouth=level,StopPreview);
+                Closing+=delegate(object s,System.ComponentModel.CancelEventArgs e){if(writing)e.Cancel=true;};
+                Closed+=delegate{
+                    closed=true;lifetime.Cancel();StopPreview();player.Dispose();lifetime.Dispose();
+                };
+                if(reo){BuildReo(layout);return;}
 
                 // Standalone auditions do not expose call settings. K uses a
                 // bundled sample and needs no account lookup or write.
@@ -132,14 +141,42 @@ namespace NagiDesk
                 nativePage.Children.Add(new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
                     HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
                 choice=owner.chosenStyle==VoiceStyle.Plain?VoiceStyle.All[0]:owner.chosenStyle;
-                player=new VoicePlayer(level=>host.previewMouth=level,StopPreview);
-                Closing+=delegate(object s,System.ComponentModel.CancelEventArgs e){if(writing)e.Cancel=true;};
-                Closed+=delegate{
-                    closed=true;lifetime.Cancel();StopPreview();player.Dispose();lifetime.Dispose();
-                };
                 if(example){account=new CodexVoices{Selected="glimmer",Options=new VoiceChoice[0]};checkedAccount=true;}
                 BuildVoiceGallery(layout);
                 ShowVoiceTab(false);
+            }
+            // Reo never reads or edits the account's shared base voice.
+            void BuildReo(DockPanel layout){
+                saved.Text="れお専用　·　たまの声には影響しません";
+                var panel=new StackPanel{Margin=new Thickness(18,15,18,16)};
+                var row=new DockPanel();
+                reoListen=Btn("▶  試聴",ListenReo,Pale,Accent,13);
+                Pad(reoListen,9,0,0,0);Place(row,reoListen,Dock.Right);
+                row.Children.Add(Label("明るくて、少し生意気な少年の声",15,Ink,true));
+                panel.Children.Add(row);
+                var line=Label("「"+ReoSpeech.Line+"」",13,Ink);
+                Pad(line,0,7,0,0);panel.Children.Add(line);
+                Pad(cottonStatus,0,5,0,4);panel.Children.Add(cottonStatus);
+                foreach(var direct in new[]{false,true}){
+                    var selector=host.ReplyVoicePanel(Width-36,false,direct);
+                    Pad(selector,0,10,0,0);panel.Children.Add(selector);
+                }
+                var done=Btn("完了",Close,Accent,Page,14);done.MinHeight=38;
+                Pad(done,0,16,0,0);panel.Children.Add(done);
+                layout.Children.Add(new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
+                    HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
+                Refresh();
+            }
+            void ListenReo(){
+                if(closed)return;
+                if(audibleDesign!=null){StopPreview();return;}
+                try{
+                    var pcm=VoicePlayer.ForComparison(designSampleFor(ReoSpeech.Design));
+                    audibleDesign=ReoSpeech.Design;host.move("speak");player.Play(pcm);Refresh();
+                }catch(Exception){
+                    StopPreview();cottonStatus.Foreground=B("#943C30");
+                    cottonStatus.Text="見本を再生できません。音声出力先を確認してください。";
+                }
             }
             void SetDirectView(bool cotton){
                 if(closed||busy)return;
@@ -206,6 +243,12 @@ namespace NagiDesk
             }
             void Refresh(){
                 if(closed)return;
+                if(reo){
+                    reoListen.Content=audibleDesign==null?"▶  試聴":"■  停止";
+                    cottonStatus.Foreground=B(Muted);
+                    cottonStatus.Text="試聴は収録済みの見本です。Windows と Codex の声は見本と異なります。";
+                    return;
+                }
                 if(directPicker!=null)directPicker.IsEnabled=!busy;
                 nativePage.Visibility=directK?Visibility.Collapsed:Visibility.Visible;
                 cottonPage.Visibility=directK?Visibility.Visible:Visibility.Collapsed;

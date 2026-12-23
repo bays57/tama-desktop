@@ -213,7 +213,7 @@ namespace NagiDesk
             wings+=.24*delight*Math.Sin(13*age);
             wingOuter+=.26*delight*Math.Sin(13*age-.65);
             tailRoll+=delight*42*Math.Sin(9*age)+18*sniff;
-            snack.Serve(age,FacePoint(362,647,0));
+            snack.Serve(age,red?solar.Mouth(this):FacePoint(362,647,0));
         }
     }
 }

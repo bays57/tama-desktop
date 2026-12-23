@@ -154,6 +154,7 @@ namespace NagiDesk
         // The connection that heard the request also judges it. No other service is involved.
         Task<string> AskJudge(int connection,string secret,string question,CancellationToken token)
         {
+            if(connection==7)return ClaudePlan.ReplyAsync(StyleOrders.JudgeFor(Body.Who)+"\n\n"+question,null,token);
             if(connection==3||connection==5)return CodexChat.RunAsync(StyleOrders.JudgeFor(Body.Who)+"\n\n"+question,null,null,token);
             return Brain.AskAsync(ModelFor(connection),secret,StyleOrders.JudgeFor(Body.Who),question,token);
         }

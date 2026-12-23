@@ -55,7 +55,7 @@ namespace NagiDesk
                     var worker=new Worker();Player sink=null;string mood=null;
                     var voice=new Voice(app.Dispatcher,()=>true,()=>worker,
                         (started,done,fail)=>sink=new Player(started,done));
-                    chat=new Chat(value=>mood=value,voice);
+                    chat=new Chat(value=>mood=value,voice,"test-cotton-"+Guid.NewGuid().ToString("N"));
                     await chat.ExerciseCotton(worker,()=>sink,()=>mood);
                     voice.ReleaseCotton();
                     Check(worker.Disposals==1,"idle release");

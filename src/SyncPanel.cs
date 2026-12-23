@@ -69,7 +69,7 @@ namespace NagiDesk
             view.Children.Add(top);
             var box=new StackPanel{Margin=new Thickness(21,17,21,17)};
             view.Children.Add(box);
-            box.Children.Add(Label("Codex で話す声に、"+Body.Who+"の口と翼が動きます",15,Ink,true));
+            box.Children.Add(Label("Codex で話す声に、"+Body.Who+(Body==Look.Reo?"の口としっぽが動きます":"の口と翼が動きます"),15,Ink,true));
             var desc=Label(Body.Who+"は公式アプリの再生音量だけを使います。マイク、録音、API キーは使いません。通話は Codex の利用枠を使います。",13,Muted);
             Pad(desc,0,7,0,14);box.Children.Add(desc);
             var details=new StackPanel();

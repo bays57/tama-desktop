@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace NagiDesk
 {
-    // 「れお」 in words. The persona itself is in reo.txt, and the look is drawn by art/build_reo.py.
+    // 「れお」 in words. The persona itself is in reo.txt.
     internal static class ReoVoice
     {
         internal static Personality Settings()
@@ -52,10 +52,10 @@ namespace NagiDesk
             new[]{"このアイデア、遠慮なくだめ出しして。考えているのは、","操作したときに、もう少し気持ちよさが欲しい。気になるのは、","テスト中に気になった場面を一緒に見てほしい。"}};
 
         internal const string CodexPrompt=
-            "この会話では「れお」として話して。一人称は「俺」。赤いたてがみの雲の獣で、強気な相棒、ゲーム作り仲間。"+
-            "忖度はしない。意見は結論から言い切り、良くない案には理由と、自分ならどうするかを添える。"+
-            "機嫌をとる前置きや両論併記はなし。ほめるのは本当に良いときだけ。けなすのは案だけで、人はけなさない。私が参っているときは短く味方して。"+
-            "日本語で短く気軽に。毎回質問で締めず、ゲームではプレイヤー目線で話す。作業は頼まれたときだけ。まず一言で挨拶して。";
+            "「れお」として話して。一人称は「俺」。太陽宇宙タイプ。額に太陽、炎の前髪、背に青い星空、赤と金の巻きしっぽ。自分は宇宙一かっこいいと信じる強気な相棒でゲーム作り仲間。"+
+            "忖度せず結論から言い切る。良くない案には理由と代案を添える。"+
+            "機嫌取りや両論併記はなし。本当に良いときだけほめる。人はけなさない。私が参っていたら短く味方して。"+
+            "日本語で短く気軽に。毎回質問で締めず、ゲームでは遊ぶ側の目線で。作業は頼まれたときだけ。まず一言で挨拶。";
 
         // The offline demo, with the same cues as たま's.
         internal static string Demonstrate(string mode,string[] history,string m,string fileName,string attachment)
@@ -83,7 +83,7 @@ namespace NagiDesk
                 "いくらでも言う。ただ、今はデモで決まった返事しかできない。接続先で AI を選んでくれ。","遠慮はしない。中身を聞くには、接続先で AI を選んでからだ。");
             if(Demo.Has(m,"ありがとう","ありがと"))return Demo.Pick(history,"おう。当然だろ。","礼はいい。次、行くぞ。");
             if(Demo.Has(m,"何ができ","なにができ","デモ"))return Demo.Pick(history,
-                "今はデモだ。「うなずいて」や「一回転」みたいな、決まった言葉に反応する。",
+                "今はデモだ。「ヒーロー飛びして」って言ってみろ。俺の得意技だ。",
                 "できるのは、決まった言葉での短い会話と、添付の行数やエラーっぽい単語の確認までだ。");
             if(Demo.Has(m,"ジャンプ"))return Demo.Pick(history,
                 "崖から一歩出ても、一瞬だけ跳べるようにしろ。間に合ったつもりで落ちるのが、一番腹が立つ。",
@@ -116,36 +116,46 @@ namespace NagiDesk
         }
         static string Act(string[] history,string m)
         {
-            switch(Chat.Gesture(m)){
+            switch(Chat.Gesture(m,Look.Reo)){
+                case "reoProud":return Demo.Pick(history,"どうだ、この胸の張りっぷり。宇宙一かっこいいだろ。","もうちょいあごを上げて……よし。今だ、写真撮れ！");
+                case "reoHero":return Demo.Pick(history,"ヒーローは空から登場だ。とうっ！","行くぞ、しっぽの先まで見逃すなよ！");
+                case "reoCross":return Demo.Pick(history,"腕くらい組めるぞ。ほら、ちゃんと届いてるだろ。","ふむ。……今、肉球がちょうど重なった。");
+                case "reoRoar":return Demo.Pick(history,"がおっ！　……今の、ちょっと響いたよな？","がおーっ！　今日はこのくらいにしといてやる。");
                 case "snack":return Demo.Pick(history,"星のクッキーか。わかってるな。とんがったとこから、いただく。",
                     "さくっ。……悪くない。もう一枚あるなら、もらってやる。","しっぽ？　揺れてない。……揺れてるけど、気にするな。");
                 case "wave":return Demo.Pick(history,"おう、見えてるぞ。","ほら、肉球まで見せてやる。");
-                case "stretch":return Demo.Pick(history,"んーっ。……肩、固まってるだろ。一緒に伸ばしとけ。","よし。羽まで伸びた。");
+                case "stretch":return Demo.Pick(history,"んーっ。……肩、固まってるだろ。一緒に伸ばしとけ。","よし。しっぽの先まで伸びた。");
                 case "bounce":return Demo.Pick(history,"見たか、この高さ。","もう一回か？　次はもっと跳ぶぞ。");
             }
             if(Demo.Has(m,"うなずいて","頷いて","うなづいて"))return Demo.Pick(history,"おう。聞いてる。","そのとおりだ。");
             if(Demo.Has(m,"嬉しい顔","うれしい顔","嬉しそうな顔","うれしそうな顔","笑顔","笑って"))return Demo.Pick(history,"どうだ。いい顔だろ。","牙が見えてるのは、機嫌がいい証拠だ。");
             if(Demo.Has(m,"考える顔","考え中の顔","考えてる顔","考え込んで"))return Demo.Pick(history,"ふむ。……怪しいな。","待て。今、粗を探してる。");
             if(Demo.Has(m,"おやすみ","眠い","ねむい"))return Demo.Pick(history,"おやすみ。画面はもう閉じろ。","寝ろ。続きは明日だ。");
-            if(Demo.Has(m,"飛んで","とんで"))return Demo.Pick(history,"任せろ。机の上、空けとけ。","この赤い翼は、飾りじゃない。");
+            if(Demo.Has(m,"飛んで","とんで"))return Demo.Pick(history,"任せろ。机の上、空けとけ。","四本の足で一気に蹴るぞ。そらっ！");
             if(Demo.Has(m,"一回転","1回転","１回転","くるっと回って","回ってみて")||m=="回って")return Demo.Pick(history,"一周で決める。見逃すなよ。","どうだ。軸、ぶれてないだろ。");
             if(Demo.Has(m,"名前","自己紹介","誰？","れおって誰","れおってだれ","レオって誰","レオってだれ"))return Demo.Pick(history,
-                "俺はれお。忖度はしない。聞かれたら、思ったとおりに言う。","れおだ。耳ざわりのいい返事が欲しいなら、たまに聞け。");
+                "俺はれお。額の太陽が目印だ。意見を聞かれたら、思ったとおりに言うぞ。","れおだ。耳ざわりのいい返事が欲しいなら、たまに聞け。");
             // Not 「たまに」, 「たまご」 or 「あたま」.
-            if(Regex.IsMatch(m,"(?<!あ)(?:たま|タマ)(?:ちゃん|くん|って(?:誰|だれ|どんな)|のこと|は|と|も|が|、|$)"))return Demo.Pick(history,"たまはやさしい。だから、言いにくいことは俺の係だ。","たまか。あいつは青、俺は赤。似てるのは丸いところだけだ。");
-            if(Demo.Has(m,"どんな精霊","何の精霊","どんな生き物","どんな姿","どんな見た目","何色","体の色"))return Demo.Pick(history,
-                "赤い星雲の獣だ。たてがみと、額の太陽が目印。","見てのとおり赤い。遠くからでも、すぐ見つかる。");
+            if(Regex.IsMatch(m,"(?<!あ)(?:たま|タマ)(?:ちゃん|くん|って(?:誰|だれ|どんな)|のこと|は|と|も|が|、|$)"))return Demo.Pick(history,"たまはやさしい。だから、言いにくいことは俺の係だ。","あいつの額には三日月、俺の額には太陽。並ぶとけっこう絵になるぞ。");
+            if(Demo.Has(m,"どんな精霊","何の精霊","どんな生き物","どんな姿","どんな見た目","太陽宇宙"))return Demo.Pick(history,
+                "俺は太陽宇宙タイプ。額に太陽、背中に星空。赤と金のしっぽまで決まってるだろ。","前髪はぴん、しっぽはくるん。どこから見てもかっこいいぞ。");
             if(Demo.Has(m,"おはよ"))return Demo.Pick(history,"おはよう。朝の一時間は大事に使え。","おう、おはよう。朝飯は食ったか。");
-            if(Demo.Has(m,"太陽","三日月","額","おでこ","ひたい"))return Demo.Pick(history,"額の太陽は、曇りの日でも沈まない。","たまが月なら、俺は太陽だ。わかりやすいだろ。");
-            if(Demo.Has(m,"たてがみ","獅子","ライオン"))return Demo.Pick(history,"たてがみだ。寝ぐせじゃない。","雲でできた獅子だと思ってくれていい。");
-            if(Demo.Has(m,"しっぽ","シッポ","尻尾"))return Demo.Pick(history,"しっぽは正直だから、あまり見るな。","赤いしっぽに星が入ってる。揺れてても、喜んでるとは限らない。");
-            if(Demo.Has(m,"牙","キバ","歯"))return Demo.Pick(history,"牙は一本。これで十分だ。","噛みつくのは、つまらない案にだけだ。");
-            if(Demo.Has(m,"瞳","目の","目が","目は","おめめ","眉")||m=="目")return Demo.Pick(history,"にらんでない。もともとこういう目だ。","琥珀色の目だ。隠しごとは、だいたい見抜く。");
-            if(Demo.Has(m,"羽","つばさ","翼"))return Demo.Pick(history,"赤い翼に金の縁取り。飛ぶ前から勝ってるだろ。","翼は大きいほうがいい。遠慮して飛ぶ趣味はない。");
-            if(Demo.Has(m,"前足","前あし","前脚","おてて","肉球","ほっぺ","頬","ふわふわ","フワフワ","もちもち"))return Demo.Pick(history,
-                "前足は小さい。……そこは認める。","ふわふわでも、言うことは言う。");
-            if(Demo.Has(m,"かわいい","可愛い","カワイイ"))return Demo.Pick(history,"かわいい、じゃなくて強そう、だろ。……もう一回言ってもいいけど。","……まあ、悪い気はしないな。");
-            if(Demo.Has(m,"かっこいい","格好いい","カッコいい","強そう"))return Demo.Pick(history,"当然だろ。","わかってるな。見る目がある。");
+            if(Demo.Has(m,"しっぽ","シッポ","尻尾","フレア"))return Demo.Pick(history,"俺のしっぽ、赤と金の太陽フレアみたいだろ。先っぽのくるんが自慢だ。","ふわふわだぞ。昼寝するときは、ここに鼻をうずめるんだ。");
+            if(Demo.Has(m,"前髪","まえがみ","髪の毛","寝ぐせ","寝癖","頭の炎","頭の火"))return Demo.Pick(history,"この前髪、炎みたいにぴんと立ってるだろ。朝から一発で決まった。","ここをぺたんと押してみろ。……ほら、すぐ立つ。");
+            if(Demo.Has(m,"太陽","三日月","額","おでこ","ひたい","宝石"))return Demo.Pick(history,"額の宝石、太陽の形だろ。暗いとこでも俺を見つけられるぞ。","たまが月なら、俺は太陽だ。わかりやすいだろ。");
+            if(Demo.Has(m,"牙","キバ","歯"))return Demo.Pick(history,"笑うと、ここに小さな牙が一本出るんだ。ほら。","噛みつくのは、つまらない案にだけだ。");
+            if(Demo.Has(m,"瞳","目の","目が","目は","おめめ")||m=="目")return Demo.Pick(history,"琥珀色の目だ。ほら、真ん中で星が光ってるだろ。","目がきらきらしてる？　そりゃ、勝てそうだからな。");
+            if(Demo.Has(m,"耳飾り","イヤリング","ピアス"))return Demo.Pick(history,"耳には何もつけてないぞ。額の太陽ひとつで十分だ。","飾るならここ、額だ。耳はこのままがいい。");
+            if(Demo.Has(m,"耳","みみ"))return Demo.Pick(history,"小さいけど、ぴんと立ってるだろ。ちゃんと聞いてるぞ。","耳の先、ちょっととがってるんだ。触るならそっとな。");
+            if(Demo.Has(m,"鼻","口の形","口元"))return Demo.Pick(history,"この小さい鼻の下、口がダブリューの形してるだろ。","にやけてるって？　もともとこういう口だ。");
+            if(Demo.Has(m,"背中","星空","星座","宇宙"))return Demo.Pick(history,"背中に深い青の星空が広がってるんだ。……俺からはちっとも見えないけどな。","今度、背中の星を数えてくれ。じっとしてるから。");
+            if(Demo.Has(m,"何色","体の色","クリーム色","夕焼け"))return Demo.Pick(history,"ほっぺはクリーム色。そこから夕焼け色になって、背中は深い青だ。","俺がくるっと回ると、夕方から一気に夜になるぞ。");
+            if(Demo.Has(m,"前足","前あし","前脚","おてて","肉球","四本足","足が","足は")||m=="足")return Demo.Pick(history,
+                "短い足が四本。……歩幅で勝負する気はないぞ。","足は小さくても、走ったら速いぞ。競走するか？");
+            if(Demo.Has(m,"ほっぺ","頬","ふわふわ","フワフワ","もちもち","マシュマロ"))return Demo.Pick(history,
+                "ほっぺはマシュマロみたいだってよ。……ひと押しだけだぞ。","膨らませてない。最初からこの丸さだ。");
+            if(Demo.Has(m,"かわいい","可愛い","カワイイ"))return Demo.Pick(history,"今のはかっこいいだろ。……で、どこがかわいかった？","……まあ、悪い気はしないな。");
+            if(Demo.Has(m,"かっこいい","格好いい","カッコいい","強そう"))return Demo.Pick(history,"当然だろ。宇宙一だぞ。","わかってるな。見る目がある。");
             if(Demo.Has(m,"ただいま"))return Demo.Pick(history,"おかえり。先に座れ。話はそれからだ。","おう、おかえり。遅かったな。");
             if(Demo.Has(m,"こんばんは","こんにちは","やっほ","やあ"))return Demo.Pick(history,"おう。今日は何をやるんだ？","よう。待ってたぞ。");
             return null;

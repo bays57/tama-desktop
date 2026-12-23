@@ -18,7 +18,7 @@ namespace NagiDesk
             // A tooltip on the box itself would also cover its open list.
             provider.Tag=DemoMode?"ネットにつながず、定型の返事だけで試します。":
                 sent+"を "+(UseCodex?"OpenAI":ProviderName)+" に送ります。"+
-                (UseCodex||DirectMode?"Codex の利用枠を使います。":ProviderId==4?"1 分 0.05 米ドルです。":"使った分だけ料金がかかります。")+
+                (UsePlan?"Claude Code で契約枠を使います。API に自動で切り替えません。":UseCodex||DirectMode?"Codex の利用枠を使います。":ProviderId==4?"1 分 0.05 米ドルです。":ProviderId==6?"連携した月間 API クレジットを優先し、残高に応じて従量課金になります。":"使った分だけ料金がかかります。")+
                 (talks==null?"":"\n会話はこの PC に暗号化して自動保存します。");
         }
         // Beside the note in the settings menu.
@@ -132,6 +132,7 @@ namespace NagiDesk
         void RemoveAttachment()
         {
             attachment=null;chip.Content=null;chip.ToolTip=null;chip.Visibility=Visibility.Collapsed;
+            AccessControls(pending==null&&!listening&&!handsFree);
         }
         void ChooseAttachment()
         {
@@ -193,6 +194,7 @@ namespace NagiDesk
         void StageItem(Attachment a,bool log)
         {
             attachment=a;
+            AccessControls(pending==null&&!listening&&!handsFree);
             chip.Content=(log?"末尾　":"")+Short(a.Name)+"　確認・解除";
             chip.ToolTip=a.Name+"　クリックで送る内容を確認";chip.Visibility=Visibility.Visible;
             SetStatus(DemoMode?"デモでは行数やエラーの語句を調べます。":"次に送信する 1 回だけ、この資料を添付します。");

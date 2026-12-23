@@ -63,7 +63,7 @@ namespace NagiDesk
             try{
                 var samples=Samples();
                 Storage();
-                host=new Chat(delegate{});
+                host=new Chat(delegate{},null,"test-gallery-"+Guid.NewGuid().ToString("N"));
                 host.ExerciseDesignGallery(samples);
                 Console.WriteLine("PASS: 16 distinct audible samples, A/B comparison, cancel, independent storage and direct-call isolation.");
                 return 0;

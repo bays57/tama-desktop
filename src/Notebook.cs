@@ -21,7 +21,7 @@ namespace NagiDesk
 
         static string NoteId(int provider, int mode)
         {
-            if (provider < 0 || provider > 6 || mode < 0 || mode > 1)
+            if (provider < 0 || provider > 7 || mode < 0 || mode > 1)
                 throw new InvalidOperationException("会話の種類を確認してください。");
             return "memo-" + provider + "-" + mode;
         }
@@ -125,7 +125,7 @@ namespace NagiDesk
             catch (InvalidOperationException) { unreadable = true; }
 
             string service = new[] { "オフラインデモ", "OpenAI", "Claude Opus 5.5", "Codex", "GPT-Live", "Codex 直接通話",
-                "Claude Opus 5.6" }[provider];
+                "Claude Opus 5.6 · API", "Opus 5.6 · 契約枠" }[provider];
             string topic = mode == 0 ? "日常" : "ゲーム制作";
             var dialog = new Window {
                 Owner = owner, Title = "この会話のメモ", ShowInTaskbar = false,

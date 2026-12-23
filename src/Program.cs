@@ -8,7 +8,7 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("たま")]
 [assembly: AssemblyDescription("たまの小さなデスクトップ")]
-[assembly: AssemblyVersion("1.10.7.0")]
+[assembly: AssemblyVersion("1.10.10.0")]
 namespace NagiDesk {
     static class Program {
         [STAThread] static int Main(string[] args) {
@@ -22,6 +22,17 @@ namespace NagiDesk {
                 if(args.Length==2 && args[0]=="--dragon-sheet"){Preview.Sheet(args[1],Look.Dragon);return 0;}
                 if(args.Length==2&&args[0]=="--reo-detail"){Preview.Details(args[1],Look.Reo);return 0;}
                 if(args.Length==2&&args[0]=="--reo-sheet"){Preview.Sheet(args[1],Look.Reo);return 0;}
+                if(args.Length==2&&args[0]=="--reo-poses"){ReoPreview.Poses(args[1]);return 0;}
+                if(args.Length==2&&args[0]=="--reo-motion"){ReoPreview.Motion(args[1]);return 0;}
+                if(args.Length==2&&args[0]=="--reo-portrait"){
+                    var actor=new Familiar(Look.Reo);actor.Animate(.42,0,0,"idle",0);
+                    Preview.Render(actor,384,384,args[1],2);return 0;
+                }
+                if(args.Length==2&&args[0]=="--access-panel"){
+                    var tools=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
+                    var sample=new Chat(delegate{},null,"preview-"+Guid.NewGuid().ToString("N"));
+                    sample.PreviewAccess(args[1]);sample.Finish();tools.Shutdown();return 0;
+                }
                 if(args.Length==2&&args[0]=="--personality-panel"){
                     var example=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
                     // Never include a personal profile or memories in a documentation image.

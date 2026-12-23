@@ -80,7 +80,7 @@ namespace NagiDesk
             if(now<ignoreUntil)return;
             lastText=now;
             tail.Append(delta);
-            if(tail.Length>2000||phrases.Count>12){Error("返事が長すぎるため、わたあめの通話を終了しました。");return;}
+            if(tail.Length>2000||phrases.Count>12){Error("返事が長すぎるため、通話を終了しました。");return;}
             // Give K the whole available sentence. A comma at the live edge
             // may start playback early, but never cut a short sentence in
             // half when the ending is already here or the player is busy.
@@ -130,7 +130,7 @@ namespace NagiDesk
             string clean=text.Trim();
             if(!Words.IsMatch(clean)||closed)return;
             if(Brain.LooksLikeApiKey(clean)){Error("認証情報らしき文字列があるため、読み上げを中止しました。");return;}
-            if(phrases.Count>=12){Error("返事が長すぎるため、わたあめの通話を終了しました。");return;}
+            if(phrases.Count>=12){Error("返事が長すぎるため、通話を終了しました。");return;}
             phrases.Enqueue(clean);
         }
         void Pump(){
@@ -161,7 +161,7 @@ namespace NagiDesk
                     if(closed||epoch!=generation||ticket!=job||!making)return;
                     making=false;Pump();
                 },message=>{if(!closed&&epoch==generation&&ticket==job&&making)Error(message);});
-            }catch{Error("わたあめの音声を再生できません。音声設定を確認してください。");}
+            }catch{Error("音声を再生できません。音声設定を確認してください。");}
         }
         void Interrupt(){
             ++generation;++job;

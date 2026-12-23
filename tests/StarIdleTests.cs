@@ -8,6 +8,13 @@ namespace NagiDesk
             if(!valid)throw new InvalidOperationException("Idle: "+message);
         }
         void CheckForepaw(){
+            if(red){
+                Animate(.7,0,0,"wave",.7);
+                Verify(solar.WaveAmount>.9&&raisedPaw==null,"solar form of Reo raises its own articulated paw");
+                Animate(.9,0,0,"voicing",.1);
+                Verify(solar.WaveAmount==0,"interrupted wave releases the paw");
+                return;
+            }
             var original=front.TextureCoordinates;
             int count=root.Children.Count;
             const double end=2.50;
@@ -50,9 +57,9 @@ namespace NagiDesk
             Verify(plate.Children.Count==0&&munch>0&&open==.67,"swallow with voice");
             Animate(3.5,0,0,"snack",3.5);
             Verify(joy>.9&&lift.OffsetY>36,"happy hop");
-            var lip=FacePoint(362,661,0);
+            double lip=red?solar.Opening:FacePoint(362,661,0).Y;
             Animate(3.5,0,0,"snack",3.5,.99);
-            Verify(open==0&&FacePoint(362,661,0).Y<lip.Y-6,"move smiling lip without a second mouth");
+            Verify(open==0&&(red?solar.Opening>lip+.25:FacePoint(362,661,0).Y<lip-6),"move smiling lip without a second mouth");
             Animate(5,0,0,"idle",.3);
             Verify(!snackVisible&&munch==0&&smileMouth==0&&root.Children.Count==normal,"natural cleanup");
             Animate(6,.8,-1,"snack",.7);
@@ -89,7 +96,8 @@ namespace NagiDesk
             foreach(string act in IdleActs){
                 for(double age=0;age<ActDuration(act);age+=.15){
                     Animate(100+age,0,0,act,age);
-                    foreach(var p in frame)Verify(!Double.IsNaN(p.X+p.Y+p.Z)&&Math.Abs(p.X)<850&&Math.Abs(p.Y)<850,"pose extents");
+                    if(red)Verify(root.Bounds.SizeX>700&&root.Bounds.SizeX<1710&&root.Bounds.SizeY<1710,"Reo pose extents");
+                    else foreach(var p in frame)Verify(!Double.IsNaN(p.X+p.Y+p.Z)&&Math.Abs(p.X)<850&&Math.Abs(p.Y)<850,"pose extents");
                 }
                 Animate(105,0,0,"listen",0);
                 Verify(root.Children.Count==count,"end of "+act);

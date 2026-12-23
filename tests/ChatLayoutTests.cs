@@ -71,7 +71,7 @@ namespace NagiDesk
         {
             // Earlier versions stored conversations, notes and keys under these numbers.
             string[] names={"オフラインデモ","GPT-6.3 Astra  ·  API","Claude Opus 5.5  ·  API","GPT-6.3 Astra  ·  Codex",
-                "GPT-Live 1.2  ·  API 通話","Codex  ·  直接通話（試験版）","Claude Opus 5.6  ·  API"};
+                "GPT-Live 1.2  ·  API 通話","Codex  ·  直接通話（試験版）","Claude Opus 5.6  ·  API","Opus 5.6  ·  契約枠"};
             var list=provider.Items.Cast<Connection>().ToList();
             Check(list.OrderBy(item=>item.Number).Select(item=>item.Name).SequenceEqual(names)&&names.Length*2==Slots,"every number keeps its connection");
             Check(ModelFor(1)=="gpt-6.3-astra"&&ModelFor(2)=="claude-opus-5-5"&&ModelFor(6)=="claude-opus-5-6","the model behind each name");
@@ -82,7 +82,7 @@ namespace NagiDesk
             }
             initializing=false;
             Check(list.FindIndex(item=>item.Number==6)+1==list.FindIndex(item=>item.Number==2),"the newer Claude comes first");
-            Check(list.Skip(5).All(item=>item.Note.StartsWith("通話専用",StringComparison.Ordinal)),"voice-only connections come last");
+            Check(list.Skip(6).All(item=>item.Note.StartsWith("通話専用",StringComparison.Ordinal)),"voice-only connections come last");
             provider.ApplyTemplate();
             var view=(Border)((Popup)provider.Template.FindName("PART_Popup",provider)).Child;
             view.Measure(new Size(Double.PositiveInfinity,Double.PositiveInfinity));view.Arrange(new Rect(view.DesiredSize));view.UpdateLayout();
@@ -185,7 +185,7 @@ namespace NagiDesk
                 sheet.Measure(new Size(Width,Height));sheet.Arrange(new Rect(0,0,Width,Height));sheet.UpdateLayout();
                 CheckWhole(sheet," cut at "+scale*100+" %: "+state);
             };
-            foreach(int connection in new[]{0,3})foreach(int topic in new[]{0,1}){
+            foreach(int connection in new[]{0,7,3})foreach(int topic in new[]{0,1}){
                 ProviderId=connection;SetMode(topic);look("connection "+connection+", topic "+topic);
             }
             StageItem(new Attachment{Name="sample.cs",Data="x"},false);look("attachment");RemoveAttachment();
@@ -232,7 +232,7 @@ namespace NagiDesk
                 check(names.Contains("たまを呼び戻す")&&names.Contains("通話を終了")&&names.Contains("終了"),"tray");
             }
             check(chat.ApplyLook(Look.Reo)&&find("れおと話す")!=null&&find("おやつをあげる")!=null&&
-                find("しぐさ").Items.Count==8+Familiar.IdleActs.Length,"the same menu for Reo");
+                find("しぐさ").Items.Count==8+Familiar.IdleActs.Length+Familiar.ReoActs.Length,"Reo has four additional gestures");
             using(var tray=TrayMenu())check(tray.Items[0].Text=="れおを呼び戻す","tray for Reo");
             check(chat.ApplyLook(Look.Cloud),"back to Tama");
         }

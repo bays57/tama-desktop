@@ -61,24 +61,31 @@ namespace NagiDesk
             Check(say("自己紹介").Contains("俺はれお")&&say("レオってだれ")==say("れおって誰")&&say("たまってだれ").Contains("たま"),"introduction");
             foreach(string text in new[]{"たまのことどう思ってる？","たまは元気？","タマと仲いい？"})Check(say(text)==say("たまってだれ"),"about Tama: "+text);
             foreach(string text in new[]{"たまに外で食べたい","たまごを割った","あたまを使う","水がたまった"})Check(!say(text).Contains("たま"),"only the name: "+text);
-            Check(say("どんな見た目？").Contains("赤い")&&say("額の太陽").Contains("太陽")&&say("たてがみ").Contains("たてがみ")&&say("牙")!=say("瞳"),"own features");
+            Check(say("どんな見た目？").Contains("太陽宇宙")&&say("額の太陽").Contains("宝石")&&say("瞳").Contains("琥珀色")&&say("瞳").Contains("星")&&
+                say("牙").Contains("一本")&&say("ほっぺ").Contains("マシュマロ")&&say("前足").Contains("四本"),"own features");
+            Check(say("前髪").Contains("炎")&&say("耳飾りは？").Contains("何もつけてない")&&say("体の色").Contains("夕焼け")&&
+                say("背中").Contains("深い青の星空")&&say("しっぽ").Contains("赤と金")&&say("しっぽ").Contains("太陽フレア"),"sun and space");
+            Check(say("胸を張って").Contains("宇宙一")&&say("ヒーロー飛びして").Contains("ヒーロー")&&
+                say("腕組みして").Contains("腕")&&say("小さな雄叫び").StartsWith("がお"),"Reo's four poses");
+            Check(say("かわいいね").Contains("かっこいい")&&say("かっこいい").Contains("宇宙一"),"takes pride in looking cool");
             Check(say("坂で宝箱が転がるんだけど、全部の宝箱でやったらどう？").Contains("反対")&&say("この演出、長い？").Contains("飛ばせる"),"says no, and what to do instead");
             Check(say("疲れたけど続けるか迷ってる").StartsWith("休め")&&!say("つらい").Contains("だめ"),"takes sides on a bad day");
             Check(Demo.Reply("ゲーム制作",null,"見て","run.log","ok\nError 1\nok",Look.Reo).Contains("3行。2行目")&&
                 Demo.Reply("ゲーム制作",null,"見て","empty.log","",Look.Reo).Contains("空だ"),"reads a log");
             foreach(string text in new[]{"待って","違う、そうじゃない","セーブしよう","全部の宝箱を転がす","坂で宝箱が転がる","失敗ばかりだ","疲れたけど続けるか迷ってる","今日は疲れた",
                 "おやつどうぞ","手を振って","のびをして","ぴょんと跳ねて","うなずいて","嬉しい顔をして","考える顔をして","おやすみ","飛んで","一回転して","自己紹介","たまってだれ","何色？",
-                "おはよう","額の太陽","たてがみ","しっぽ","牙","瞳","翼","前足","かわいいね","かっこいい","ただいま","こんにちは","正直どう思う？","ありがとう","何ができる？","ジャンプ","バグが出た",
+                "胸を張って","ヒーロー飛びして","腕組みして","小さな雄叫び","前髪","耳飾りは？","太陽フレアみたいなしっぽ",
+                "おはよう","額の太陽","背中","しっぽ","牙","瞳","耳","鼻","ほっぺ","前足","かわいいね","かっこいい","ただいま","こんにちは","正直どう思う？","ありがとう","何ができる？","ジャンプ","バグが出た",
                 "演出","雑談しよう","ゲームのアイデア","あれこれ"})
             foreach(string topic in new[]{"雑談","ゲーム制作"}){
                 string first=Demo.Reply(topic,null,text,null,null,Look.Reo);
                 string second=Demo.Reply(topic,new[]{text,first},text,null,null,Look.Reo);
                 Check(first!=second&&first!=Demo.Reply(topic,null,text,null,null,Look.Cloud),"own words, not always the same: "+text);
-                foreach(string word in new[]{"僕","えへへ","ごめん","くれるの？","星雲の子"})
+                foreach(string word in new[]{"僕","えへへ","ごめん","くれるの？","雲","翼","羽","耳飾り","惑星","金の輪"})
                     Check(!first.Contains(word)&&!second.Contains(word),"たま's manner: "+text);
             }
             string prompt=CodexSync.PromptFor(Look.Reo),uri=CodexSync.DraftUriFor(Look.Reo);
-            foreach(string word in new[]{"「れお」","「俺」","ゲーム作り仲間","忖度","人はけなさない","作業は頼まれたときだけ"})
+            foreach(string word in new[]{"「れお」","「俺」","太陽宇宙","炎の前髪","青い星空","赤と金","宇宙一かっこいい","ゲーム作り仲間","忖度","人はけなさない","作業は頼まれたときだけ"})
                 Check(prompt.Contains(word),"persona for Codex: "+word);
             Check(!prompt.Contains("僕")&&!prompt.Contains("たま"),"only Reo");
             Check(uri.StartsWith("codex://new?prompt=")&&uri.Length<2000&&!uri.Contains("&")&&

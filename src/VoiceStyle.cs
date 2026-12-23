@@ -24,6 +24,12 @@ namespace NagiDesk
                 "明るく弾む、丸い響きの大人の声。少し上の音域で短く歯切れよく。楽しいところだけ音を上げて、笑うときも控えめに。幼い演技にはしない。",1.5,.14,.4),
             new VoiceStyle("plain","いつもの声","glimmer","標準の話し方。音声加工なし。","",0,0,0)
         };
+        // Keep this separate from the six account-based Tama presets. It only
+        // affects the current call when the native Codex voice is selected.
+        internal static readonly VoiceStyle Reo=new VoiceStyle("reo",ReoSpeech.Name,"",
+            "明るくて少し生意気な少年の声。",
+            "少し生意気で元気な少年の声。明るく芯のある高めの声で、友達の隣で話すくらいの声量。"+
+            "言葉の出だしは歯切れよく。冗談は得意げに、励ますときは少しだけ柔らかく。",1.65,-.25,.32);
         internal static VoiceStyle Plain{get{return All[All.Length-1];}}
         VoiceStyle(string id,string name,string basis,string description,string acting,double pitch,double warmth,double air){
             Id=id;Name=name;Base=basis;Description=description;Acting=acting;

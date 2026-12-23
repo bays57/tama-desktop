@@ -30,7 +30,7 @@ namespace NagiDesk
                 using(var tray=AppIcon.Tray())Check(tray.Width>=16&&tray.Width==tray.Height,"tray icon");
                 var pet=new Familiar(Look.Dragon);
                 pet.CheckDragonRig();
-                new Familiar(Look.Reo).CheckRedPaint();
+                new Familiar(Look.Reo).CheckSolarReo();
                 Console.WriteLine("PASS: switch, cancel, restore, persona, draft/history/voice isolation, app icon, mirror and dragon rig, Reo as another character.");
                 return 0;
             }catch(Exception e){Console.Error.WriteLine(e);return 1;}
@@ -121,40 +121,61 @@ namespace NagiDesk
             }
             Console.WriteLine("80 poses + coordinate validation in "+timer.ElapsedMilliseconds+" ms.");
         }
-        // The rig of たま with other paint, stones and mouth.
-        internal void CheckRedPaint(){
-            Action<bool,string> check=AppearanceTests.Check;
-            var tama=new Familiar();
-            check(red&&!tama.red&&front.TriangleIndices.Count==tama.front.TriangleIndices.Count,"the same sculpture");
-            var paint=Artwork("",Look.Reo);
-            check(paint!=Artwork("",Look.Cloud)&&Portrait(Look.Reo)==paint&&Portrait(Look.Reo,true)==paint,"own paint, also in the dialogs");
-            foreach(string name in new[]{"Rest","Joy","Think"}){
-                var part=Artwork(name,Look.Reo);
-                check(Math.Abs(part.PixelWidth-FaceArea.Width*paint.PixelWidth)<.5&&Math.Abs(part.PixelHeight-FaceArea.Height*paint.PixelHeight)<.5,"face at full size: "+name);
+        // Mouth and gesture meshes can stay attached with empty positions.
+        // Descend into groups too, where the old floating eyes were mounted.
+        int CheckReoIdleSurfaces(Model3D model){
+            var group=model as Model3DGroup;
+            if(group!=null){
+                int count=0;
+                foreach(var child in group.Children)count+=CheckReoIdleSurfaces(child);
+                return count;
             }
-            int crest=0,kept=0,all=0;
-            for(int i=0;i<jewels.Length;i++){
-                var corners=jewels[i].Mesh.TriangleIndices;
-                kept+=corners.Count;all+=tama.jewels[i].Mesh.TriangleIndices.Count;
-                for(int j=0;j<corners.Count;j+=3)
-                    if(IsCrest(ref jewels[i].Anchors[corners[j]])&&IsCrest(ref jewels[i].Anchors[corners[j+1]])&&IsCrest(ref jewels[i].Anchors[corners[j+2]]))crest++;
-            }
-            check(crest==0&&kept>all/2&&kept<all,"no crescent over the painted sun");
-            Animate(.15,.1,.1,"idle",.2);
-            check(Hidden()==3,"the closed mouth is painted");
-            Animate(.15,.1,.1,"speak",.2,.9);
-            check(Hidden()==0,"the open mouth has a tongue and a fang");
-            Animate(.15,.1,.1,"idle",.2);
-            check(Hidden()==3,"closed again");
+            var part=model as GeometryModel3D;
+            if(part==null||part.Geometry==null||(part.Material==null&&part.BackMaterial==null))return 0;
+            var mesh=part.Geometry as MeshGeometry3D;
+            if(mesh!=null&&mesh.Positions.Count==0)return 0;
+            AppearanceTests.Check(mesh==front||mesh==back||part==head,"no separate eye or other floating mesh on idle Reo");
+            return 1;
         }
-        // Lips, tongue and fang have no points while the mouth is closed.
-        int Hidden(){
-            int count=0;
-            foreach(var part in root.Children){
-                var model=part as GeometryModel3D;
-                if(model!=null&&((MeshGeometry3D)model.Geometry).Positions.Count==0)count++;
+        internal void CheckSolarReo(){
+            Action<bool,string> check=AppearanceTests.Check;
+            check(red&&solar!=null&&bones!=null&&bones.Length>0&&jewels==null,"solar gestures on the shared body rig");
+            check(head!=null&&head.Geometry==face&&root.Children.Contains(head)&&face.TriangleIndices.Count>0&&
+                front.TriangleIndices.Count>0&&back.TriangleIndices.Count>0&&
+                face.TextureCoordinates.Count==bones.Length&&face.TextureCoordinates==front.TextureCoordinates,
+                "Reo's expression occupies a textured region of the body");
+            check(awake!=null&&rest!=null&&smiling!=null&&awake!=rest&&awake!=smiling&&rest!=smiling,"distinct Reo expressions");
+            Action<Material,string> checkFace=delegate(Material expected,string pose){
+                check(front.Positions.Count==bones.Length&&face.Positions==front.Positions&&back.Positions==front.Positions,
+                    "Reo shares deformed vertices during "+pose);
+                check(head.Material==expected,"Reo face material during "+pose);
+            };
+            var icon=Portrait(Look.Reo);
+            check(icon!=Portrait(Look.Cloud)&&icon!=Portrait(Look.Reo,true)&&icon.IsFrozen,"individual settings portraits");
+            var pixels=new byte[icon.PixelWidth*icon.PixelHeight*4];
+            icon.CopyPixels(pixels,icon.PixelWidth*4,0);
+            int warm=0,midnight=0;
+            for(int i=0;i<pixels.Length;i+=4){
+                if(pixels[i+3]<200)continue;
+                if(pixels[i+2]>210&&pixels[i]<100)warm++;
+                if(pixels[i]>pixels[i+2]+40)midnight++;
             }
-            return count;
+            check(warm>400&&midnight>500,"warm sun and starry body");
+            Animate(.15,.1,.1,"idle",.2);
+            checkFace(awake,"idle");
+            check(CheckReoIdleSurfaces(root)==3,"idle Reo has only the front, face and back");
+            check(solar.Opening<.01,"closed");
+            Animate(.75,.1,.1,"sleep",1.2);
+            checkFace(rest,"sleep");
+            Animate(1.37,.1,.1,"happy",1.08);
+            checkFace(smiling,"smile");
+            Animate(1.6,.1,.1,"speak",.2,.9);
+            checkFace(awake,"speech");
+            check(solar.Opening>.85,"lip sync");
+            Animate(1.9,.1,.1,"idle",.2);
+            checkFace(awake,"return to idle");
+            check(CheckReoIdleSurfaces(root)==3,"mouth meshes clear after speech");
+            check(solar.Opening<.01,"closed again");
         }
     }
 }

@@ -71,7 +71,7 @@ namespace NagiDesk
             chat.RequestHide+=delegate{CloseChat();};
             chat.RequestQuit+=delegate{Quit();};
             icon=AppIcon.Tray();
-            tray=new Forms.NotifyIcon{Icon=icon,Text="たま 1.10.7  •  左クリックで呼び戻す",Visible=true};
+            tray=new Forms.NotifyIcon{Icon=icon,Text="たま 1.10.10  •  左クリックで呼び戻す",Visible=true};
             tray.MouseClick+=delegate(object sender,Forms.MouseEventArgs ev) {
                 if(ev.Button==Forms.MouseButtons.Left)Recall();
             };
@@ -123,7 +123,7 @@ namespace NagiDesk
             var next=new Familiar(look){IsHitTestVisible=false};
             if(mirrored)next.Mirror();
             pet.Children.Remove(actor);actor=next;pet.Children.Add(next);
-            if(mood=="idle")Motion("nod");
+            if(mood=="idle"||Familiar.ReoDuration(mood)>0)Motion("nod");
         }
         internal void ShowVoiceSettings(){OpenChat();chat.OpenVoiceSettings();}
         Forms.ContextMenuStrip TrayMenu()
@@ -184,7 +184,9 @@ namespace NagiDesk
         {
             var acts=new System.Collections.Generic.List<Control>();
             Action<string,string> add=delegate(string name,string act){acts.Add(Menus.Item(name,delegate{Motion(act);}));};
-            add("嬉しい顔","happy");add("考える顔","thinkpose");add("うなずく","nod");add("羽ばたく","fly");add("一回転","spin");
+            if(chat.Body==Look.Reo)
+                for(int i=0;i<Familiar.ReoActs.Length;i++)add(Familiar.ReoNames[i],Familiar.ReoActs[i]);
+            add("嬉しい顔","happy");add("考える顔","thinkpose");add("うなずく","nod");add(chat.Body==Look.Reo?"宙を飛ぶ":"羽ばたく","fly");add("一回転","spin");
             if(!chat.DragonLook){
                 add("手を振る","wave");add("のびをする","stretch");add("ぴょんと跳ねる","bounce");
                 for(int i=0;i<Familiar.IdleActs.Length;i++)add(Familiar.IdleNames[i],Familiar.IdleActs[i]);
@@ -452,7 +454,7 @@ namespace NagiDesk
             string tip=now==Call?"クリックで会話画面を開く\n右クリックで通話を終了":now==News?"クリックで会話画面を開く":
                 sync.Enabled?sync.Status+"　·　右クリックで解除":null;
             if((hint.ToolTip as string)!=tip)hint.ToolTip=tip;
-            string place=now==Call?"たま 1.10.7  •  通話中":sync.Active?"たま 1.10.7  •  Codex 音声連携中":"たま 1.10.7  •  左クリックで呼び戻す";
+            string place=now==Call?"たま 1.10.10  •  通話中":sync.Active?"たま 1.10.10  •  Codex 音声連携中":"たま 1.10.10  •  左クリックで呼び戻す";
             if(tray!=null&&tray.Text!=place)tray.Text=place;
             if(ChatOpen||now<News&&t-seenTime>9)hint.Visibility=Visibility.Hidden;
             else if(now>=News)hint.Visibility=Visibility.Visible;
@@ -461,7 +463,11 @@ namespace NagiDesk
         public void Motion(string state)
         {
             if(quitting)return;
+            if(Familiar.ReoDuration(state)>0&&chat.Body!=Look.Reo)return;
             double now=clock.Elapsed.TotalSeconds;
+            // Direct calls can change speaker several times within a single pose.
+            // The live mouth still follows audio independently of the gesture.
+            if((state=="listen"||state=="speak")&&now<until&&Familiar.ReoDuration(mood)>0&&chat.OnCall)return;
             // A voice call can alternate between listening and speaking during
             // a bite. Leave that state and the audio session running underneath.
             if(state=="snack"){

@@ -27,7 +27,7 @@ namespace NagiDesk
         {
             static readonly Look[] Looks=Look.All;
             // The sky behind each one, from its middle to the corners, and the largest star in it.
-            static readonly string[][] Skies={new[]{"#AAA7CA","#484C74","#FFE8C7"},new[]{"#B9DCE1","#354E67","#C9F0FF"},new[]{"#E9BFA6","#533353","#FFE3A8"}};
+            static readonly string[][] Skies={new[]{"#AAA7CA","#484C74","#FFE8C7"},new[]{"#B9DCE1","#354E67","#C9F0FF"},new[]{"#93617C","#17183E","#FFE3A8"}};
             readonly Chat host;
             readonly Familiar[] actors=Array.ConvertAll(Looks,look=>new Familiar(look));
             readonly Border[] cards=new Border[Looks.Length];

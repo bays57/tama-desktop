@@ -111,28 +111,29 @@ namespace NagiDesk
             Controls();move("listen");entry.IsUndoEnabled=false;
             try{
                 if(DirectMode){
-                    bool useK=DirectCotton.Enabled;
+                    bool useK=Body==Look.Reo?ReoSpeech.Enabled(true):DirectCotton.Enabled;
+                    var style=Body==Look.Reo?VoiceStyle.Reo:chosenStyle;
                     ReleaseSpeech();
-                    var directions=useK?Role+"\n最初の一文を短く自然に言い切り、続けても二文まで。質問の最後は「？」にして、息の切れ目だけに読点を打って。":chosenStyle.Perform(Role);
+                    var directions=useK?Role+"\n最初の一文を短く自然に言い切り、続けても二文まで。質問の最後は「？」にして、息の切れ目だけに読点を打って。":style.Perform(Role);
                     var config=DirectPrompt(directions,Mode,Body.Recall(History),ConversationMemo(Notebook.Read(5,mode)),Body);
                     SetStatus("Codex 直接通話を準備中…");
                     direct=new CodexRtc(Dispatcher,delegate(string kind,string value){
                         if(!closing&&id==session&&inCall)LiveEvent(kind,value);
                     });
-                    direct.Start(config,chosenStyle,useK);return;
+                    direct.Start(config,style,useK);return;
                 }
                 if(LiveMode){
                     var memo=ConversationMemo(Notebook.Read(4,mode));
                     SetStatus("GPT-Live に接続中…");
                     realtime=new Realtime(Dispatcher,delegate(string kind,string value){
                         if(!closing&&id==session&&inCall)LiveEvent(kind,value);
-                    }){Masculine=masculine};
-                    realtime.Start(key.Password,Role,Mode,Body.Recall(History),memo);
+                    }){Masculine=Body==Look.Reo?reoMasculine:masculine};
+                    realtime.Start(key.Password,Body==Look.Reo?VoiceStyle.Reo.Perform(Role):Role,Mode,Body.Recall(History),memo);
                     return;
                 }
                 SetStatus("日本語認識を準備中…　「聞いています」が合図です。");
                 PrepareSpeech();
-                if(UseCodex)speechConnection=new CodexStream(Body.Who);
+                if(UseCodex&&!webAllowed)speechConnection=new CodexStream(Body.Who);
                 WatchCall();
                 Mic.Start(delegate(string kind,string text){
                     if(!closing&&id==session&&inCall)LocalEvent(kind,text);
@@ -199,9 +200,10 @@ namespace NagiDesk
                 case "output":liveReply=value;break;
                 case "user":
                     liveMine="";AppendLine(true,value);
-                    // Only a completed offer from the caller, never partial
+                    // Only a completed request from the caller, never partial
                     // captions or the assistant repeating the same phrase.
-                    if(Gesture(value,DragonLook)=="snack")move("snack");
+                    string act=Gesture(value,Body);
+                    if(act=="snack"||Familiar.ReoDuration(act)>0)move(act);
                     break;
                 case "assistant":liveReply="";AppendLine(false,value);break;
                 default:return;
@@ -285,7 +287,7 @@ namespace NagiDesk
             try{
                 string msg=History[History.Count-1];
                 var prior=Body.Recall(History.GetRange(0,History.Count-1));
-                reply.Action=Gesture(msg,DragonLook);
+                reply.Action=Gesture(msg,Body);
                 if(reply.Action=="snack"){move("snack");reply.Action=null;}
                 Action<string> fragment=delegate(string part){
                     if(Dispatcher.HasShutdownStarted)return;

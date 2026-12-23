@@ -39,6 +39,7 @@ namespace NagiDesk
         readonly Dispatcher ui=Dispatcher.CurrentDispatcher;
         readonly DispatcherTimer timer=new DispatcherTimer();
         readonly JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=100000};
+        readonly bool reo;
         Process child;
         StreamWriter input;
         Action<byte[]> deliver;
@@ -50,13 +51,14 @@ namespace NagiDesk
         int turn;
         bool ready,disposed,direct;
         string startupError;
-        const string Failed="わたあめ音声を開始できません。「声の設定」で Windows 音声に切り替えられます。";
+        const string Failed="音声合成を開始できません。「声の設定」で Windows 音声に切り替えられます。";
         const string Busy="GPU が使用中か、空きメモリが不足しています。少し待つか「声の設定」で Windows 音声を選んでください。";
 
-        internal CottonWorker(){
+        internal CottonWorker(bool reo=false){
+            this.reo=reo;
             timer.Tick+=delegate{
                 if(error==null&&ready)CloseProcess();
-                else Fail("わたあめ音声の準備がタイムアウトしました。");
+                else Fail("音声合成の準備がタイムアウトしました。");
             };
         }
         void Timeout(int seconds){timer.Stop();timer.Interval=TimeSpan.FromSeconds(seconds);timer.Start();}
@@ -80,7 +82,10 @@ namespace NagiDesk
             startupError=null;
             try{
                 if(!CottonSettings.Available)throw new InvalidOperationException();
-                var start=new ProcessStartInfo(CottonSettings.Python,"-I -B -u \""+CottonSettings.Script+"\""+(direct?" --direct":"")){
+                byte[] program=reo?ReoSpeech.WorkerSource():null;
+                string launch=reo?"-c \"import sys;__file__='cotton.py';exec(compile(sys.stdin.buffer.read("+
+                    program.Length+"),__file__,'exec'))\" --reo":"\""+CottonSettings.Script+"\"";
+                var start=new ProcessStartInfo(CottonSettings.Python,"-I -B -u "+launch+(direct?" --direct":"")){
                     WorkingDirectory=CottonSettings.Root,UseShellExecute=false,CreateNoWindow=true,WindowStyle=ProcessWindowStyle.Hidden,
                     RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,
                     StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8
@@ -95,6 +100,23 @@ namespace NagiDesk
                 proc.Start();
                 input=new StreamWriter(proc.StandardInput.BaseStream,new UTF8Encoding(false)){AutoFlush=true};
                 proc.BeginErrorReadLine();proc.BeginOutputReadLine();Timeout(65);
+                if(reo){
+                    // Only the fixed-size embedded program and its prerecorded
+                    // synthetic reference go in before "ready". No user text.
+                    var pipe=input.BaseStream;
+                    Task.Run(delegate{
+                        try{
+                            var clip=ReoSpeech.Design.ReadSample();
+                            var payload=new JavaScriptSerializer().Serialize(new{
+                                pcm=Convert.ToBase64String(clip),text=ReoSpeech.Line});
+                            var bytes=Encoding.UTF8.GetBytes(payload+"\n");
+                            pipe.Write(program,0,program.Length);
+                            pipe.Write(bytes,0,bytes.Length);pipe.Flush();
+                        }catch{
+                            if(!ui.HasShutdownStarted)ui.BeginInvoke(new Action(delegate{if(child==proc)Fail(Failed);}));
+                        }
+                    });
+                }
             }catch{Fail(Failed);}
         }
         public void Speak(string text,Action<byte[]> chunk,Action done,Action<string> fail){
@@ -150,14 +172,14 @@ namespace NagiDesk
                 WaitForSpeech();
                 callback();
             }else if(p.type=="error"){
-                Fail("わたあめの音声を合成できませんでした。短い文で試してください。");
+                Fail("音声を合成できませんでした。短い文で試してください。");
             }
         }
         void Fail(string message){
             var callback=error;
             var notify=directFailure;
             if(direct){
-                if(message==Failed)message=ready?"わたあめの音声エンジンが停止しました。":"わたあめの音声エンジンを開始できません。";
+                if(message==Failed)message=ready?"音声エンジンが停止しました。":"音声エンジンを開始できません。";
                 else if(message==Busy)message="GPU が使用中か、空きメモリが不足しています。少し待ってから通話を開始してください。";
             }
             directReady=null;

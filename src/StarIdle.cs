@@ -12,7 +12,7 @@ namespace NagiDesk
         static readonly double[] Lengths={4.35,4.12,2.75};
         internal static double ActDuration(string mood){
             int i=Array.IndexOf(IdleActs,mood);
-            return i<0?0:Lengths[i];
+            return i<0?ReoDuration(mood):Lengths[i];
         }
         int nextAct;
         double nextAt=6.5,started;
@@ -72,8 +72,8 @@ namespace NagiDesk
                 autoAct=null;
                 nextAt=t+11.7+3.1*(1+Math.Sin(t));
             }else if(autoAct==null&&t>=nextAt&&age>1.45){
-                autoAct=IdleActs[nextAct];
-                nextAct=(nextAct+1)%IdleActs.Length;started=t;
+                autoAct=nextAct<IdleActs.Length?IdleActs[nextAct]:ReoActs[nextAct-IdleActs.Length];
+                nextAct=(nextAct+1)%(IdleActs.Length+(red?ReoActs.Length:0));started=t;
             }
             if(autoAct!=null){mood=autoAct;age=t-started;}
             WavePaw(show,Math.Sin(8.15*age));

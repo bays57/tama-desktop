@@ -178,7 +178,7 @@ namespace NagiDesk
               <DockPanel>
                 <TextBlock DockPanel.Dock='Bottom' Margin='9,7,9,6' TextWrapping='Wrap' FontSize='12' Foreground='#5B627D'
                            Text='話した内容とメモ、直近6往復、添付を、選んだ AI に送ります。'/>
-                <ScrollViewer VerticalScrollBarVisibility='Auto' HorizontalScrollBarVisibility='Disabled' MaxHeight='384'><ItemsPresenter/></ScrollViewer>
+                <ScrollViewer VerticalScrollBarVisibility='Auto' HorizontalScrollBarVisibility='Disabled' MaxHeight='456'><ItemsPresenter/></ScrollViewer>
               </DockPanel>
             </Border>
           </Popup>
@@ -220,8 +220,8 @@ namespace NagiDesk
             btn.Background=B(selected?"#FFFFFF":Pale);btn.Foreground=B(selected?Ink:Muted);
             AutomationProperties.SetItemStatus(btn,selected?"選択中":"");
         }
-        // Seven connections with two topics each.
-        const int Slots=14;
+        // Two topics per connection, including the subscription's independent history.
+        const int Slots=16;
         readonly List<string>[] threads=new List<string>[Slots];
         readonly PasswordBox key=new PasswordBox();
         readonly StackPanel lines=new StackPanel();
@@ -264,11 +264,12 @@ namespace NagiDesk
         bool DirectMode{get{return ProviderId==5;}}
         bool LiveMode{get{return ProviderId==4||DirectMode;}}
         bool UseClaude{get{return ProviderId==2||ProviderId==6;}}
+        bool UsePlan{get{return ProviderId==7;}}
         bool WithKey{get{return ProviderId==1||ProviderId==4||UseClaude;}}
         bool UseCodex{get{return ProviderId==3;}}
-        string ProviderName {get{return DemoMode?"オフライン":UseCodex?"Codex":UseClaude?"Anthropic":"OpenAI";}}
+        string ProviderName {get{return DemoMode?"オフライン":UseCodex?"Codex":UseClaude||UsePlan?"Anthropic":"OpenAI";}}
         // The model behind a connection that uses an API key.
-        static string ModelFor(int connection){return connection==6?Brain.Opus56:connection==2?Brain.Opus55:Brain.Astra;}
+        static string ModelFor(int connection){return connection==6||connection==7?Brain.Opus56:connection==2?Brain.Opus55:Brain.Astra;}
         public Chat(Action<string> motion):this(motion,null){}
         internal Chat(Action<string> motion,IVoice audio,string lookKey=LookKey)
         {
@@ -309,7 +310,8 @@ namespace NagiDesk
             provider.ItemsSource=new[]{
                 new Connection(0,"オフラインデモ","ネットにつながず、定型の返事としぐさを試す"),
                 new Connection(1,"GPT-6.3 Astra  ·  API","OpenAI  ·  使った分だけ料金がかかる"),
-                new Connection(6,"Claude Opus 5.6  ·  API","Anthropic  ·  使った分だけ料金がかかる"),
+                new Connection(7,"Opus 5.6  ·  契約枠","Claude Code  ·  Claude プランで使う"),
+                new Connection(6,"Claude Opus 5.6  ·  API","連携した月間 API クレジットまたは従量課金"),
                 new Connection(2,"Claude Opus 5.5  ·  API","Anthropic  ·  使った分だけ料金がかかる"),
                 new Connection(3,"GPT-6.3 Astra  ·  Codex","OpenAI  ·  Codex の利用枠を使う"),
                 new Connection(4,"GPT-Live 1.2  ·  API 通話","通話専用  ·  1分 0.05 米ドル"),
@@ -366,6 +368,8 @@ namespace NagiDesk
             attach=IconBtn(PlusIcon,"資料を添付する",ChooseAttachment);
             attach.ToolTip="コード・メモ・ログ・画像を添付する\nファイルのドロップと、画像の Ctrl ＋ V でも添付できます。";Place(actions,attach,Dock.Left);
             mike=IconBtn(MikeIcon,"声で入力する",ToggleListen);Pad(mike,8,0,0,0);Place(actions,mike,Dock.Left);
+            access=Btn("権限・開発",()=>OpenAccess(),Pale,Ink,12);
+            Pad(access,8,0,0,0);Place(actions,access,Dock.Left);
             typing=Btn("文字の会話に戻る",LeaveLive,Pale,Ink);typing.Padding=new Thickness(12,4,12,4);Place(actions,typing,Dock.Left);
 
             var talk=new DockPanel{Background=B("#F3F1F7")};layout.Children.Add(talk);
@@ -400,8 +404,9 @@ namespace NagiDesk
         void ScreenChanged()
         {
             if(closing)return;
+            if(!OnScreen&&!handsFree)AllowWeb(false);
             if(OnScreen){News=null;scroll.ScrollToEnd();}
-            else if(!handsFree&&(pending==null||watch!=null))Pause();
+            else if(!handsFree&&(pending==null||watch!=null||developing))Pause();
         }
         static void KeepSelection(object sender,MouseWheelEventArgs e)
         {
@@ -409,6 +414,7 @@ namespace NagiDesk
         }
         void SetMode(int next)
         {
+            webAllowed=false;
             Pause();
             if(draftIndex>=0)drafts[draftIndex]=entry.Text;
             mode=next;draftIndex=Slot;
@@ -453,8 +459,7 @@ namespace NagiDesk
                     string[] examples=mode==0?(DragonLook?new[]{"嬉しい顔","考える顔","おやすみ","うなずいて","一回転","飛んで"}:
                         new[]{"嬉しい顔","考える顔","おやすみ","うなずいて","一回転","飛んで","手を振って","のびをして","ぴょんと跳ねて"}):
                         new[]{"坂で宝箱が転がる","ジャンプ","アイデア","バグが出た"};
-                    foreach(string sample in examples){
-                        string value=sample;
+                    Action<UniformGrid,string> example=delegate(UniformGrid group,string value){
                         var tip=Btn(value,delegate{
                             if(!DemoMode||pending!=null||listening||handsFree)return;
                             if(entry.Text.Length>0||attachment!=null){
@@ -462,9 +467,15 @@ namespace NagiDesk
                             }
                             entry.Text=value;Submit();
                         },"#E2E4F3",Ink,12);
-                        AddTip(tips,tip);
-                    }
+                        AddTip(group,tip);
+                    };
+                    foreach(string sample in examples)example(tips,sample);
                     lines.Children.Add(tips);
+                    if(mode==0&&Body==Look.Reo){
+                        var extra=Tips(2);
+                        foreach(string sample in ReoExamples)example(extra,sample);
+                        lines.Children.Add(extra);
+                    }
                 }
                 else RenderStarters();
             } else{
@@ -538,14 +549,23 @@ namespace NagiDesk
         }
         internal static string Gesture(string s,bool dragon=false)
         {
+            return Gesture(s,dragon?Look.Dragon:Look.Cloud);
+        }
+        internal static string Gesture(string s,Look look)
+        {
             // Match direct requests only. A description such as 「敵が飛んでくる」 is not a command.
             if(String.IsNullOrWhiteSpace(s)||s.Length>80)return null;
+            bool dragon=look==Look.Dragon;
             string text=Regex.Replace(s,@"[\s、。,.！？!?〜～♪]+","").Trim();
             text=Regex.Replace(text,@"^(?:ねえ|ねぇ)?"+Look.Called+@"?(?:ちゃん|くん|君|さん)?(?:ちょっと|もう一度|もう一回)?","");
             // Only an offer, before stripping the ending of 「おやつだよ」.
             if(!dragon&&Regex.IsMatch(text,@"^(?:はい|ほら|に)?(?:おやつ|オヤツ|(?:星(?:の|形の|型の))?クッキー)(?:だよ|を?(?:[あ上]げる|あげます|どうぞ|[食た]べて)(?:ね|よ)?)$"))
                 return "snack";
             text=Regex.Replace(text,@"(?:みて|みせて|見せて)?(?:ほしい|欲しい|ください|くれる|お願い|ね|よ|くれないかな)$","");
+            if(look==Look.Reo){
+                string act=ReoGesture(text);
+                if(act!=null)return act;
+            }
             if(Regex.IsMatch(text,@"^(うなずいて|頷いて|うなづいて)(みて|みせて|見せて)?$"))return "nod";
             if(text=="笑って"||text=="笑ってみて")return "happy";
             if(text=="考え込んで"||text=="考え込んでみて")return "thinkpose";

@@ -108,6 +108,7 @@ namespace NagiDesk
             uv.Freeze();raisedUV=uv;
         }
         void WavePaw(double amount,double swing){
+            if(red){solar.Wave(amount,swing);return;}
             // Place the palm against the original surface, then pull the
             // exposed underside up before the body's vertices are posed.
             pawLift=0;

@@ -127,6 +127,7 @@ namespace NagiDesk
                 panel.Children.Add(new Border{Background=B("#F4F1EA"),CornerRadius=new CornerRadius(10),
                     Padding=new Thickness(13,10,13,10),Child=details});
                 details.Children.Add(Label(codex?"OpenAI に送信  ·  Codex の利用枠を使用":
+                    chat.UsePlan?"Anthropic に送信  ·  Claude の契約枠を使用":
                     chat.ProviderName+" に送信  ·  送信ごとに API 料金が発生",13,Ink,true));
                 Pad(policy,0,5,0,0);details.Children.Add(policy);
                 var manual=Label("文字や「声で話す」で相談すると、ゲームが背面でも最新の画面を送ります。",12,Muted);

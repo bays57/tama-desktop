@@ -173,10 +173,10 @@ namespace NagiDesk
             pendant=.044*Math.Sin(2.4*t-.84)+.031*(.45+wingDrive)*Math.Sin(phase-1.27)
                 -.103*local+.057*show*Math.Sin(8*age-.62)+.05*curious;
             ExtraIdle(t,mood,age,show);
-            Shine(t);
+            if(!red)Shine(t);
         }
         void InitShine(){
-            int[,] xy={{952,1040},{1056,966},{908,645},{1070,538},{red?413:422,red?426:474}};
+            int[,] xy={{952,1040},{1056,966},{908,645},{1070,538},{422,474}};
             anchors=new Bone[xy.GetLength(0)];
             var indices=new Int32Collection();
             for(int i=0;i<anchors.Length;i++){

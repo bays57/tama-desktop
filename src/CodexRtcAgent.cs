@@ -149,7 +149,7 @@ namespace NagiDesk
             server.BeginErrorReadLine();
             writer = new StreamWriter(server.StandardInput.BaseStream, new UTF8Encoding(false)) { AutoFlush = true };
             Request(1, "initialize", new {
-                clientInfo = new { name = "tama_desktop", title = "Tama", version = "1.10.7" },
+                clientInfo = new { name = "tama_desktop", title = "Tama", version = "1.10.10" },
                 capabilities = new { experimentalApi = true }
             });
             Send(new { method = "initialized" });

@@ -251,7 +251,7 @@ namespace NagiDesk
                 if(Math.Abs(climb)>.6){
                     check(tip.Angle*climb<0&&pitch*climb<0,"nose points away from climb");
                     climbing|=climb>0;
-                    double wingY=FacePoint(992,112,0).Y;
+                    double wingY=red?solar.TailTip.Y:FacePoint(992,112,0).Y;
                     tipMin=Math.Min(tipMin,wingY);tipMax=Math.Max(tipMax,wingY);
                 }
                 if(left&&right&&climbing&&tipMax-tipMin>37)break;
@@ -294,10 +294,14 @@ namespace NagiDesk
         }
         internal void CheckStar(){
             Action<bool,string> check=StarMotionTests.Check;
-            CheckJewels();
+            if(red){
+                var before=solar.TailTip;
+                Animate(1.2,0,0,"idle",1.2);
+                check((before-solar.TailTip).Length>12,"moving solar tail");
+            }else CheckJewels();
             int baseCount=root.Children.Count;
             Animate(.65,.1,.3,"wave",.65);
-            check(root.Children.Count==baseCount+1&&root.Children.Contains(raisedPaw.group),"visible paw");
+            check(red?solar.WaveAmount>.9:root.Children.Count==baseCount+1&&root.Children.Contains(raisedPaw.group),"visible paw");
             Animate(.75,0,0,"idle",.75);check(root.Children.Count==baseCount,"release paw");
             Animate(.7,0,0,"bounce",.7);check(lift.OffsetY>70,"jump apex");
             Animate(1.5,0,0,"stretch",1.5);check(close>.8&&extend>15,"stretch");
@@ -307,7 +311,8 @@ namespace NagiDesk
             foreach(string mood in new[]{"wave","stretch","bounce","idle","happy","thinkpose","fly","voicing","sleep"}){
                 for(int i=1;i<=45;i++){
                     Animate(.08*i,.4,-.2,mood,.08*i,mood=="voicing"?.55:-1);
-                    foreach(var p in frame)
+                    if(red)check(root.Bounds.SizeX>700&&root.Bounds.SizeX<1710&&root.Bounds.SizeY<1710,"invalid solar geometry");
+                    else foreach(var p in frame)
                         check(!Double.IsNaN(p.X+p.Y+p.Z)&&Math.Abs(p.X)<850&&Math.Abs(p.Y)<850,"invalid star geometry");
                 }
             }

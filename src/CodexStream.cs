@@ -90,7 +90,7 @@ namespace NagiDesk {
                 new Thread(Listen){IsBackground=true}.Start();
                 using(new Timer(o=>Dispose(),null,30000,Timeout.Infinite)){
                     await Call("initialize",new {
-                        clientInfo=new {name="tama_desktop",title="Tama",version="1.10.7"},
+                        clientInfo=new {name="tama_desktop",title="Tama",version="1.10.10"},
                         capabilities=new {experimentalApi=true}
                     });
                     Send(new {method="initialized"});

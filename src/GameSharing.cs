@@ -68,7 +68,7 @@ namespace NagiDesk
         {
             if(watch!=null){EndSharing("画面共有を終了しました。");return;}
             if(!CanShare)return;
-            if(DemoMode){SetStatus("画面を見るには、上の「"+Body.Who+"」の下にある接続先で、Codex か API を選んでください。");return;}
+            if(DemoMode){SetStatus("画面を見るには、上の「"+Body.Who+"」の下で契約枠、Codex、API のいずれかを選んでください。");return;}
             if(attachment!=null){SetStatus("添付を送るか外してから、ゲームを選んでください。");return;}
             if(!Ready())return;
             if(!inCall){StopAudio();StopLink();}
@@ -216,6 +216,7 @@ namespace NagiDesk
         {
             string name=item==null?null:item.Name;
             string memo=ConversationMemo(Notebook.Read(ProviderId,mode));
+            if(UsePlan||CanSearch(item))return LocalReply(role,history,message,item,memo,token,delta);
             if(!UseCodex)return Brain.StreamAsync(ModelFor(ProviderId),key.Password,role,Mode,
                 history,message,name,item==null?null:item.Data,token,memo,delta);
             if(speechConnection==null||speechConnection.Closed)speechConnection=new CodexStream(Body.Who);
@@ -226,8 +227,18 @@ namespace NagiDesk
         {
             string name=item==null?null:item.Name,data=item==null?null:item.Data;
             string memo=ConversationMemo(Notebook.Read(ProviderId,mode));
+            if(UsePlan||CanSearch(item))return LocalReply(role,history,message,item,memo,token,null);
             return UseCodex?CodexChat.ReplyAsync(role,Mode,history,message,name,data,memo,token,Body.Who):
                 Brain.ReplyAsync(ModelFor(ProviderId),key.Password,role,Mode,history,message,name,data,token,memo);
+        }
+        Task<string> LocalReply(string role,string[] history,string message,Attachment item,string memo,
+            CancellationToken token,Action<string> delta)
+        {
+            bool web=CanSearch(item);
+            string name=item==null?null:item.Name;
+            string prompt=CodexChat.Compose(role,Mode,history,message,name,item==null?null:item.Data,memo,Body.Who,web,handsFree);
+            if(UsePlan)return ClaudePlan.ReplyAsync(prompt,Brain.IsImage(name)?item:null,token,delta,web);
+            return CodexChat.RunAsync(prompt,null,null,token,web);
         }
     }
 }

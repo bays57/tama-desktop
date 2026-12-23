@@ -42,8 +42,8 @@ namespace NagiDesk
                       !directions.Contains("タマ")&&!directions.Contains("レオ"),"hiragana name in text and voice");
                 Check(directions.Contains("星のクッキー")==(look!=Look.Dragon),"no cookie for the dragon");
                 Check(directions.Contains(persona.Trim())&&directions.Contains(look.Me)&&directions.Contains(style.Acting)&&
-                      directions.Contains(look==Look.Dragon?"青晶の竜":"星雲の子")&&directions.Contains("青晶の竜")==(look==Look.Dragon)&&
-                      (look!=Look.Dragon||!directions.Contains("星雲の子")),"look and style");
+                      directions.Contains("太陽宇宙")==(look==Look.Reo)&&directions.Contains("青晶の竜")==(look==Look.Dragon)&&
+                      directions.Contains("星雲の子")==(look==Look.Cloud),"look and style");
                 Check(directions.Contains("僕")==(look!=Look.Reo)&&directions.Contains("俺")==(look==Look.Reo),"one way of saying I");
                 Check(directions.Contains(mode)&&directions.Contains(mode=="日常"?"自分の好み":look.Me+"ならどう遊ぶか"),"mode");
                 Check(!directions.Contains(marker)&&!directions.Contains("user-message-"),"memory is not privileged");

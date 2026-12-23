@@ -1,4 +1,4 @@
-"""One local K voice, using only the synthetic K.wav reference. UTF-8 JSON via stdio."""
+"""One local synthetic voice per worker. UTF-8 JSON via stdio."""
 import base64
 import json
 import os
@@ -105,8 +105,18 @@ class PauseLimiter:
         return np.concatenate((frames[keep].reshape(-1), audio[end:]))
 
 
+def reference_prompt(model, np, source):
+    """The executable sends Reo's bundled PCM once, before the command loop."""
+    clip = json.loads(source.readline(800000))
+    samples = np.frombuffer(base64.b64decode(clip["pcm"], validate=True), dtype="<i2")
+    if not RATE <= len(samples) <= 12*RATE:
+        raise ValueError("Invalid reference")
+    audio = np.pad(samples.astype(np.float32) / 32768, (0, RATE//2))
+    return model.create_voice_clone_prompt(ref_audio=(audio, RATE), ref_text=clip["text"])
+
+
 class Synth:
-    def __init__(self):
+    def __init__(self, reo=False):
         import torch
         import numpy as np
         from faster_qwen3_tts import FasterQwen3TTS
@@ -118,6 +128,11 @@ class Synth:
         self.model = FasterQwen3TTS.from_pretrained(
             str(ROOT / "Base-0.6B"), device="cuda:0", dtype=torch.bfloat16,
             max_seq_len=640, attn_implementation="sdpa", local_files_only=True)
+        if reo:
+            prompt = reference_prompt(self.model.model, np, sys.stdin.buffer)
+            self.voice = dict(voice_clone_prompt=prompt)
+        else:
+            self.voice = dict(ref_audio=str(ROOT / "K.wav"), ref_text=REFERENCE)
         # Capture graphs and cache one in-memory speaker prompt before user audio.
         for _ in self.speech("うん。", threading.Event(), warmup=True):
             pass
@@ -136,9 +151,9 @@ class Synth:
                 pauses = PauseLimiter()
                 gain = 1.0
                 chunks = self.model.generate_voice_clone_streaming(
-                    text=phrase, language="Japanese", ref_audio=str(ROOT / "K.wav"),
-                    ref_text=REFERENCE, non_streaming_mode=True, max_new_tokens=min(330, 55+6*len(phrase)),
-                    chunk_size=4, temperature=.75, top_p=.93)
+                    text=phrase, language="Japanese", non_streaming_mode=True,
+                    max_new_tokens=min(330, 55+6*len(phrase)),
+                    chunk_size=4, temperature=.75, top_p=.93, **self.voice)
                 for audio, sr, _ in chunks:
                     if cancel.is_set():
                         return
@@ -174,7 +189,7 @@ class Synth:
                     if delay > 0 and count % (RATE*3) < len(pcm)//2 and not has_room(False):
                         raise BlockingIOError()
 
-def serve(direct=False):
+def serve(direct=False, reo=False):
     import psutil
     if os.name == "nt":
         psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)
@@ -204,7 +219,7 @@ def serve(direct=False):
             if not has_room(True):
                 send("busy")
                 return
-            engine = Synth()
+            engine = Synth(reo)
             threading.Thread(target=commands, daemon=True).start()
             send("ready")
             while True:
@@ -261,4 +276,4 @@ def serve(direct=False):
 
 
 if __name__ == "__main__":
-    serve(direct=sys.argv[1:] == ["--direct"])
+    serve(direct="--direct" in sys.argv[1:], reo="--reo" in sys.argv[1:])
