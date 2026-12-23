@@ -17,11 +17,11 @@ namespace NagiDesk
             var row=new DockPanel();
             string nativeName=directCall?"Codex 標準":"Windows";
             string scope=directCall?"直接通話の声":"返事の声";
-            var title=Label(directCall||call?scope:"返事の声　·　読み上げ／声で話す",13,Ink,true);
+            var title=Label(scope,13,Ink,true);
             var note=Label("",12,Muted);
             var choices=new UniformGrid{Columns=2};
             Action<bool> choose=null;
-            var cotton=Btn("K わたあめ",()=>choose(true));
+            var cotton=Btn("わたあめ",()=>choose(true));
             var native=Btn(nativeName,()=>choose(false));
             cotton.Padding=native.Padding=new Thickness(6,3,6,3);
             Pad(cotton,0,0,3,0);Pad(native,3,0,0,0);
@@ -39,16 +39,16 @@ namespace NagiDesk
                 bool useCotton=available&&enabled();
                 Pick(cotton,useCotton);Pick(native,!useCotton);
                 cotton.IsEnabled=available;
-                cotton.Content=useCotton?"✓  K わたあめ":"K わたあめ";
+                cotton.Content=useCotton?"✓  わたあめ":"わたあめ";
                 native.Content=(useCotton?"":"✓  ")+nativeName;
-                AutomationProperties.SetName(cotton,scope+"　K わたあめ"+(useCotton?"　選択中":""));
+                AutomationProperties.SetName(cotton,scope+"　わたあめ"+(useCotton?"　選択中":""));
                 AutomationProperties.SetName(native,scope+"　"+nativeName+(!useCotton?"　選択中":""));
                 note.Foreground=B(Muted);
-                if(!available)note.Text="K の音声エンジンが見つからないため、"+nativeName+" の声を使います。";
+                if(!available)note.Text="わたあめの音声エンジンが見つからないため、"+nativeName+" の声を使います。";
                 else if(directCall)note.Text=useCotton?
                     "Codex の返答字幕をこの PC の GPU で読み上げます。初回の準備と音声合成に時間がかかります。イヤホンをおすすめします。":
                     "Codex の音声をそのまま受け取ります。会話の速さを優先するときにおすすめです。";
-                else note.Text="K は GPU を使い、初回の準備に時間がかかります。ゲームが重いときは Windows がおすすめです。";
+                else note.Text="わたあめは GPU を使い、初回の準備に時間がかかります。ゲームが重いときは Windows がおすすめです。";
             };
             choose=delegate(bool useCotton){
                 if(closing)return;
@@ -66,9 +66,8 @@ namespace NagiDesk
                 var local=voice as Voice;
                 if(!directCall&&!useCotton&&local!=null)local.ReleaseCotton();
                 refresh();
-                if(directCall)RefreshLink();
                 if(changed!=null)changed(useCotton);
-                SetStatus(scope+"を「"+(useCotton?"K わたあめ":nativeName)+"」にしました。");
+                SetStatus(scope+"を「"+(useCotton?"わたあめ":nativeName)+"」にしました。");
             };
             refresh();
             return new Border{Child=content,Background=B("#F2F1F9"),BorderBrush=B("#DFDDEB"),
@@ -88,11 +87,13 @@ namespace NagiDesk
             TamaDesign currentDesign,savedDesign,audibleDesign,pinnedDesign;
             Button galleryTab,codexTab,saveDesign,pinDesign,compareDesign;
             readonly bool galleryOnly;
+            bool sampling;
+            Action<bool> showSamples;
             bool directTab,checkedAccount;
 
             void BuildVoiceGallery(DockPanel layout){
                 var tabs=new UniformGrid{Columns=2,Margin=new Thickness(18,10,18,0)};
-                galleryTab=Btn("声のデザイン   ·   16",()=>ShowVoiceTab(false));
+                galleryTab=Btn("ふだんの返事",()=>ShowVoiceTab(false));
                 codexTab=Btn("Codex 直接通話",()=>ShowVoiceTab(true));
                 Pad(galleryTab,0,0,3,0);Pad(codexTab,3,0,0,0);
                 tabs.Children.Add(galleryTab);tabs.Children.Add(codexTab);
@@ -105,9 +106,14 @@ namespace NagiDesk
                 // and footer. Scroll the entire page in that case.
                 bool scrollAll=MaxHeight<500||Width<450;
                 var body=scrollAll?new DockPanel():galleryPage;
+                var more=Btn("声の見本を聴き比べる（16 種類）",()=>showSamples(true),Pale,Ink);
+                var finish=new Grid{Margin=new Thickness(18,14,18,16)};
                 if(!galleryOnly){
                     var replyVoice=host.ReplyVoicePanel(Width-36,false);
                     Pad(replyVoice,18,9,18,1);Place(body,replyVoice,Dock.Top);
+                    Pad(more,18,8,18,0);more.MinHeight=36;Place(body,more,Dock.Top);
+                    var done=Btn("完了",Close,Accent,Page,14);done.MinHeight=38;
+                    finish.Children.Add(done);Place(body,finish,Dock.Bottom);
                 }
                 var legend=new DockPanel{Margin=new Thickness(18,8,18,6)};
                 if(Width>=565){
@@ -139,10 +145,19 @@ namespace NagiDesk
                     HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
                 savedDesign=TamaDesign.Load();
                 currentDesign=savedDesign??Array.Find(TamaDesign.All,item=>item.Id=="G")??TamaDesign.All[0];
-                if(savedDesign!=null&&!scrollAll)Loaded+=delegate{
-                    int i=Array.FindIndex(TamaDesign.All,item=>item.Id==savedDesign.Id);
-                    if(!directTab&&i>=0)designCards[i].BringIntoView();
+                Action reveal=delegate{
+                    int i=savedDesign==null||scrollAll||directTab?-1:Array.FindIndex(TamaDesign.All,item=>item.Id==savedDesign.Id);
+                    if(i>=0)designCards[i].BringIntoView();
                 };
+                // The samples change no setting, so the settings open without them.
+                showSamples=delegate(bool on){
+                    sampling=on;
+                    legend.Visibility=list.Visibility=footer.Visibility=on?Visibility.Visible:Visibility.Collapsed;
+                    more.Visibility=finish.Visibility=on?Visibility.Collapsed:Visibility.Visible;
+                    RefreshGallery();
+                    if(on)Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,reveal);
+                };
+                showSamples(galleryOnly);
             }
 
             // Opening the local gallery never contacts Codex, including for account metadata.
@@ -197,7 +212,7 @@ namespace NagiDesk
             void RefreshGallery(){
                 galleryTab.IsEnabled=codexTab.IsEnabled=!busy;
                 if(directTab)return;
-                saved.Text="Qwen3-TTS   ·   "+(savedDesign==null?"試聴用の声は未保存":"試聴用に保存済み　"+savedDesign.Id+"   "+savedDesign.Name);
+                saved.Text=!sampling?"読み上げと「声で話す」に使う声":"Qwen3-TTS   ·   "+(savedDesign==null?"試聴用の声は未保存":"試聴用に保存済み　"+savedDesign.Id+"   "+savedDesign.Name);
                 for(int i=0;i<designCards.Length;i++){
                     var item=TamaDesign.All[i];
                     bool selected=currentDesign.Id==item.Id,playing=audibleDesign!=null&&audibleDesign.Id==item.Id;

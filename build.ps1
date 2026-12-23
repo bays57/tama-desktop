@@ -32,7 +32,7 @@ try {
                 if ($LASTEXITCODE -ne 0) { throw 'Insufficient uninterrupted motion for measurement.' }
                 return
             }
-            foreach ($suite in 'GameWatchTests','GameFramesTests','GameWindowTests','ApiTests','AttachmentTests','ConversationTests','PcmTests','RealtimeTests','DuplexTests','CodexMeterTests','SyncTests','DirectSessionTests','VoiceFxTests','VoiceSettingsTests','VoiceStyleTests','VoicePlayerTests','VoicePanelTests','DesignGalleryTests','CottonPlayerTests','CottonVoiceTests','DirectCottonTests','LookDialogueTests','PersonalityTests','MemoryTests','AppearanceTests','RoamingTests','StarMotionTests','StarIdleTests') {
+            foreach ($suite in 'GameWatchTests','GameFramesTests','GameWindowTests','ApiTests','AttachmentTests','ConversationTests','ChatLayoutTests','PcmTests','RealtimeTests','DuplexTests','CodexMeterTests','SyncTests','DirectSessionTests','VoiceFxTests','VoiceSettingsTests','VoiceStyleTests','VoicePlayerTests','VoicePanelTests','DesignGalleryTests','CottonPlayerTests','CottonVoiceTests','DirectCottonTests','LookDialogueTests','PersonalityTests','MemoryTests','AppearanceTests','RoamingTests','StarMotionTests','StarIdleTests') {
                 & $compiler @testArgs '/target:exe' "/main:NagiDesk.$suite" "/out:$testFile" 'src\*.cs' "tests\$suite.cs"
                 if ($LASTEXITCODE -ne 0) { throw "$suite compiler error" }
                 & $testFile

@@ -76,25 +76,7 @@ namespace NagiDesk
             tray.MouseClick+=delegate(object sender,Forms.MouseEventArgs ev) {
                 if(ev.Button==Forms.MouseButtons.Left)Recall();
             };
-            var menu=new Forms.ContextMenuStrip();
-            menu.Items.Add("たまを呼び戻す",null,delegate{Recall();});
-            menu.Items.Add("会話を開く",null,delegate{RecallChat();});
-            var character=menu.Items.Add("人格設定…",null,delegate{ShowPersonality();});
-            menu.Items.Add("姿の設定…",null,delegate{ShowLooks();});
-            var roam=menu.Items.Add("お散歩の設定…",null,delegate{ShowRoam();});
-            var stopRoam=menu.Items.Add("移動を止めて定位置に戻す",null,delegate{chat.ReturnHome();});
-            menu.Opening+=delegate{
-                character.Enabled=chat.CanEditPersonality;
-                roam.Enabled=chat.ReadyToMove;stopRoam.Enabled=!chat.DragonLook;
-                menuOpen=true;
-            };
-            menu.Closed+=delegate{menuOpen=false;};
-            menu.Items.Add("声の設定…",null,delegate{RecallChat();chat.OpenVoiceSettings();});
-            var linked=menu.Items.Add("Codex 音声連携…",null,delegate{LinkCommand();});
-            menu.Opening+=delegate{linked.Text=chat.Sync.Active?"Codex 音声連携を解除":"Codex 音声連携…";};
-            menu.Items.Add("トレイにしまう",null,delegate{Park();});
-            menu.Items.Add("終了",null,delegate{Quit();});
-            tray.ContextMenuStrip=menu;
+            tray.ContextMenuStrip=TrayMenu();
             pet.MouseRightButtonUp+=delegate(object o,MouseButtonEventArgs e){if(!held)ShowMenu();e.Handled=true;};
             pet.MouseLeftButtonDown+=delegate{
                 pet.Focus();
@@ -133,7 +115,6 @@ namespace NagiDesk
                 Application.Current.Shutdown();
             };
         }
-        internal void ShowVoices(){OpenChat();chat.OpenVoiceSettings();}
         internal void ShowPersonality(){OpenChat();chat.OpenPersonality();}
         internal void ShowLooks(){OpenChat();chat.OpenLooks();}
         void ChangeAppearance(bool dragon){
@@ -145,57 +126,68 @@ namespace NagiDesk
             tray.Icon=dragon?dragonIcon??icon:icon;
             if(mood=="idle")Motion("nod");
         }
-        static MenuItem ActionItem(string name,Action action)
+        internal void ShowVoiceSettings(){OpenChat();chat.OpenVoiceSettings();}
+        Forms.ContextMenuStrip TrayMenu()
         {
-            var item=new MenuItem{Header=name,Padding=new Thickness(7,5,11,5)};
-            item.Click+=delegate{action();};return item;
+            var menu=new Forms.ContextMenuStrip();
+            menu.Items.Add("たまを呼び戻す",null,delegate{Recall();});
+            menu.Items.Add("会話を開く",null,delegate{RecallChat();});
+            var settings=new Forms.ToolStripMenuItem("設定");menu.Items.Add(settings);
+            var character=settings.DropDownItems.Add("人格設定…",null,delegate{ShowPersonality();});
+            settings.DropDownItems.Add("姿の設定…",null,delegate{ShowLooks();});
+            settings.DropDownItems.Add("声の設定…",null,delegate{ShowVoiceSettings();});
+            var roam=settings.DropDownItems.Add("お散歩の設定…",null,delegate{ShowRoam();});
+            var stop=menu.Items.Add("移動を止めて定位置に戻す",null,delegate{chat.ReturnHome();});
+            var unlink=menu.Items.Add("Codex 音声連携を解除",null,delegate{chat.StopLink();});
+            menu.Items.Add(new Forms.ToolStripSeparator());
+            menu.Items.Add("トレイにしまう",null,delegate{Park();});
+            menu.Items.Add("終了",null,delegate{Quit();});
+            menu.Opening+=delegate{
+                character.Enabled=chat.CanEditPersonality;roam.Enabled=chat.ReadyToMove;
+                stop.Visible=Roams;unlink.Visible=chat.Sync.Active;
+                menuOpen=true;
+            };
+            menu.Closed+=delegate{menuOpen=false;};
+            return menu;
         }
+        bool Roams{get{return !chat.DragonLook&&chat.WalkMode!=RoamMode.Stay;}}
         ContextMenu PetMenu()
         {
-            var menu=new ContextMenu{FontFamily=Chat.Face,FontSize=13};
-            menu.Items.Add(ActionItem(ChatOpen?"会話を閉じる":"たまと話す",ToggleChat));
-            if(!chat.DragonLook){
-                var offer=ActionItem("おやつをあげる",delegate{Motion("snack");});
-                offer.IsEnabled=!Eating;
-                menu.Items.Add(offer);
-            }
-            var character=ActionItem("人格設定…",ShowPersonality);
-            character.IsEnabled=chat.CanEditPersonality;menu.Items.Add(character);
-            menu.Items.Add(ActionItem("姿の設定…",ShowLooks));
-            if(!chat.DragonLook){
-                var roam=ActionItem("お散歩の設定…",ShowRoam);roam.IsEnabled=chat.ReadyToMove;menu.Items.Add(roam);
-                if(chat.WalkMode!=RoamMode.Stay)
-                    menu.Items.Add(ActionItem("ここで止まる",delegate{chat.ApplyRoam(RoamMode.Stay,false);}));
-                menu.Items.Add(ActionItem("定位置に戻す",chat.ReturnHome));
-            }
-            menu.Items.Add(ActionItem("声の設定…",delegate{OpenChat();chat.OpenVoiceSettings();}));
-            menu.Items.Add(ActionItem(chat.Sync.Active?"Codex 音声連携を解除":"Codex 音声連携…",LinkCommand));
-            menu.Items.Add(new Separator());
-            menu.Items.Add(ActionItem("嬉しい顔",delegate{Motion("happy");}));
-            menu.Items.Add(ActionItem("考える顔",delegate{Motion("thinkpose");}));
-            menu.Items.Add(ActionItem("うなずく",delegate{Motion("nod");}));
-            menu.Items.Add(ActionItem("羽ばたく",delegate{Motion("fly");}));
-            menu.Items.Add(ActionItem("一回転",delegate{Motion("spin");}));
-            if(!chat.DragonLook){
-                menu.Items.Add(ActionItem("手を振る",delegate{Motion("wave");}));
-                menu.Items.Add(ActionItem("のびをする",delegate{Motion("stretch");}));
-                menu.Items.Add(ActionItem("ぴょんと跳ねる",delegate{Motion("bounce");}));
-                var habits=new MenuItem{Header="待機中のしぐさ"};
-                for(int i=0;i<Familiar.IdleActs.Length;i++){
-                    string act=Familiar.IdleActs[i];
-                    habits.Items.Add(ActionItem(Familiar.IdleNames[i],delegate{Motion(act);}));
-                }
-                menu.Items.Add(habits);
-            }
-            menu.Items.Add(ActionItem(mood=="sleep"?"起こす":"おやすみ",delegate{bool waking=mood=="sleep";chat.StopLink();CloseChat();Motion(waking?"nod":"sleep");}));
-            menu.Items.Add(new Separator());
-            menu.Items.Add(ActionItem("小さくする",delegate{ResizePet(Width-38);}));
-            menu.Items.Add(ActionItem("大きくする",delegate{ResizePet(Width+38);}));
-            menu.Items.Add(ActionItem(Topmost?"最前面を解除":"常に最前面",delegate{Topmost=!Topmost;chat.Topmost=Topmost;QueueSave();}));
-            menu.Items.Add(ActionItem("初期配置に戻す",ResetLayout));
-            menu.Items.Add(ActionItem("トレイにしまう",Park));
-            menu.Items.Add(new Separator());menu.Items.Add(ActionItem("終了",Quit));
+            var menu=Menus.Create();
+            menu.Items.Add(Menus.Item(ChatOpen?"会話を閉じる":"たまと話す",ToggleChat));
+            if(!chat.DragonLook)menu.Items.Add(Menus.Item("おやつをあげる",delegate{Motion("snack");},!Eating));
+            menu.Items.Add(ActMenu());
+            menu.Items.Add(Menus.Item(mood=="sleep"?"起こす":"おやすみ",delegate{bool waking=mood=="sleep";chat.StopLink();CloseChat();Motion(waking?"nod":"sleep");}));
+            if(Roams)menu.Items.Add(Menus.Item("ここで止まる",delegate{chat.ApplyRoam(RoamMode.Stay,false);}));
+            if(chat.Sync.Active)menu.Items.Add(Menus.Item("Codex 音声連携を解除",chat.StopLink));
+            menu.Items.Add(Menus.Line());
+            menu.Items.Add(Menus.Group("設定",
+                Menus.Item("人格設定…",ShowPersonality,chat.CanEditPersonality),
+                Menus.Item("姿の設定…",ShowLooks),
+                Menus.Item("声の設定…",ShowVoiceSettings),
+                chat.DragonLook?null:Menus.Item("お散歩の設定…",ShowRoam,chat.ReadyToMove)));
+            var larger=Menus.Item("大きくする",delegate{ResizePet(Width+38);});
+            var smaller=Menus.Item("小さくする",delegate{ResizePet(Width-38);});
+            larger.StaysOpenOnClick=smaller.StaysOpenOnClick=true;
+            menu.Items.Add(Menus.Group("大きさ・位置",larger,smaller,
+                Menus.Toggle("常に最前面に表示",delegate{Topmost=!Topmost;chat.Topmost=Topmost;QueueSave();},Topmost),
+                chat.DragonLook?null:Menus.Item("定位置に戻す",chat.ReturnHome),
+                Menus.Item("初期配置に戻す",ResetLayout)));
+            menu.Items.Add(Menus.Line());
+            menu.Items.Add(Menus.Item("トレイにしまう",Park));
+            menu.Items.Add(Menus.Item("終了",Quit));
             return menu;
+        }
+        MenuItem ActMenu()
+        {
+            var acts=new System.Collections.Generic.List<Control>();
+            Action<string,string> add=delegate(string name,string act){acts.Add(Menus.Item(name,delegate{Motion(act);}));};
+            add("嬉しい顔","happy");add("考える顔","thinkpose");add("うなずく","nod");add("羽ばたく","fly");add("一回転","spin");
+            if(!chat.DragonLook){
+                add("手を振る","wave");add("のびをする","stretch");add("ぴょんと跳ねる","bounce");
+                for(int i=0;i<Familiar.IdleActs.Length;i++)add(Familiar.IdleNames[i],Familiar.IdleActs[i]);
+            }
+            return Menus.Group("しぐさ",acts.ToArray());
         }
         void ShowMenu()
         {
@@ -479,10 +471,6 @@ namespace NagiDesk
             seenTime=clock.Elapsed.TotalSeconds;
         }
         internal void RecallChat(){if(!quitting){Recall();OpenChat();}}
-        void LinkCommand(){
-            if(chat.Sync.Active){chat.StopLink();return;}
-            OpenChat();chat.SyncOptions();
-        }
         internal void OpenLinked(){OpenChat();chat.EnableLink();}
         void Park(){snackAt=-1;EndDrag(false);FlushLayout();chat.StopLink();CloseChat();Hide();timer.Stop();}
         bool ChatOpen{get{return chat.IsVisible&&chat.WindowState!=WindowState.Minimized;}}

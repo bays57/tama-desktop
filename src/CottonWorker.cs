@@ -157,7 +157,7 @@ namespace NagiDesk
             var callback=error;
             var notify=directFailure;
             if(direct){
-                if(message==Failed)message=ready?"K わたあめの音声エンジンが停止しました。":"K わたあめの音声エンジンを開始できません。";
+                if(message==Failed)message=ready?"わたあめの音声エンジンが停止しました。":"わたあめの音声エンジンを開始できません。";
                 else if(message==Busy)message="GPU が使用中か、空きメモリが不足しています。少し待ってから通話を開始してください。";
             }
             directReady=null;

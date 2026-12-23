@@ -1,5 +1,6 @@
 using System;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Input;
@@ -11,26 +12,33 @@ namespace NagiDesk
         bool speakerMode,masculine;
         void LiveIntro()
         {
-            if(DirectMode){
-                Message("僕が話してる途中でも、思いついたらそのまま話しかけてね。",false);
-                var sub=Label("Codex で直接話す　·　試験版",14,Ink,true);
-                Pad(sub,4,9,4,7);lines.Children.Add(sub);
-                var copy=Label("テキストと同じ「たま」が、今の姿と話題で話します。通話用のメモと履歴はテキストと別です。\n\nAPI キーは不要です。公式アプリで進行中の通話とは別の会話になります。",13,Muted);
-                Pad(copy,4,0,4,8);lines.Children.Add(copy);return;
-            }
-            Message("もしもし。僕がしゃべってる途中でも、遠慮なく話しかけてね。",false);
-            var heading=Label("声のまま、同時に話して聞く",14,Ink,true);
-            Pad(heading,4,9,4,7);lines.Children.Add(heading);
-            var text=Label("OpenAI の API キーを入力し、「通話開始」を押してください。マイクの音声を直接送ります。\n\n音声のみで 1 分あたり 0.05 米ドル。声の回り込みを防ぐため、イヤホンをおすすめします。",13,Muted);
-            Pad(text,4,0,4,8);lines.Children.Add(text);
+            Message("もしもし。僕が話してる途中でも、思いついたらそのまま話しかけてね。",false);
+            var note=Label(DirectMode?"「通話開始」を押すと、Codex と直接話せます。履歴とメモは、文字の会話とは別です。":
+                "「通話開始」を押すと、GPT-Live と直接話せます。履歴とメモは、文字の会話とは別です。",12,Muted);
+            Pad(note,3,0,4,8);lines.Children.Add(note);
         }
-        internal void CallOptions(string preview=null)
+
+        // One dialog for every kind of call. A way is the number of a voice-only connection,
+        // or zero for the connection already used for typing.
+        string WayKey{get{return appearanceKey==LookKey?"call-way-v1":appearanceKey+"-call";}}
+        int CallWay()
         {
-            int result=0;
-            var win=new Window{Title="たまと話す",ShowInTaskbar=false,Owner=preview==null?this:null,FontFamily=Face,
+            if(watch!=null)return 0;
+            if(LiveMode)return provider.SelectedIndex;
+            try{
+                string way=Notebook.LoadPrivate(WayKey);
+                return way=="gpt-live"?4:way=="codex"&&CodexRtc.Available?5:0;
+            }catch(InvalidOperationException){return 0;}
+        }
+        internal void CallOptions(string preview=null,int way=-1)
+        {
+            const int Start=1,Link=2,Voices=3;
+            int result=0;if(way<0)way=CallWay();
+            var win=new Window{Title="声で話す",ShowInTaskbar=false,Owner=preview==null?this:null,FontFamily=Face,
                 WindowStartupLocation=WindowStartupLocation.CenterOwner,Width=Math.Min(434,SystemParameters.WorkArea.Width),
                 SizeToContent=SizeToContent.Height,MaxHeight=SystemParameters.WorkArea.Height,WindowStyle=WindowStyle.None,
                 ResizeMode=ResizeMode.NoResize,AllowsTransparency=true,Background=Brushes.Transparent,UseLayoutRounding=true};
+            KeepOnScreen(win);
             var view=new StackPanel();
             win.Content=new Border{CornerRadius=new CornerRadius(16),Background=B(Page),BorderBrush=B("#B8B5C9"),BorderThickness=new Thickness(1),
                 Child=new ScrollViewer{Content=view,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled}};
@@ -38,50 +46,53 @@ namespace NagiDesk
             var cancel=Btn("×",win.Close,Ink,Page,17);cancel.IsCancel=true;Place(heading,cancel,Dock.Right);
             var icon=new Image{Source=Familiar.Portrait(DragonLook),Width=44,Height=44,Stretch=Stretch.Uniform};
             RenderOptions.SetBitmapScalingMode(icon,BitmapScalingMode.HighQuality);Pad(icon,0,0,11,0);Place(heading,icon,Dock.Left);
-            heading.Children.Add(Label(DirectMode?"たまと直接通話　·　"+Mode:LiveMode?"GPT-Live 1.2  ·  API 通話":"たまと話す　·　"+Mode,16,Page,true));
+            heading.Children.Add(Label("声で話す　·　"+Mode,16,Page,true));
             var top=new Border{Background=B(Ink),Padding=new Thickness(16,10,12,10),CornerRadius=new CornerRadius(15,15,0,0),Child=heading};
             top.MouseLeftButtonDown+=delegate{if(Mouse.LeftButton==MouseButtonState.Pressed)win.DragMove();};
             view.Children.Add(top);
-            var panel=new StackPanel{Margin=new Thickness(21,19,21,17)};
+            var panel=new StackPanel{Margin=new Thickness(21,17,21,14)};
             view.Children.Add(panel);
-            string label=DirectMode?"たま　·　"+epithet.Text+"　｜　Codex 利用枠":LiveMode?"話しながら聞く音声通話":"日本語認識  ·  "+(string)provider.SelectedItem;
-            panel.Children.Add(Label(label,15,Ink,true));
-            string desc=DirectMode?"テキストと同じ「たま」の性格で話します。会話履歴とメモは直接通話専用です。\n\nCodex の個人用 Plus・Pro 利用枠を使います。マイク音声、たまの設定、通話用のメモと直近 6 往復までを OpenAI に送ります。":
-                LiveMode?"マイクの音声と、この通話用のメモ・直近6往復を OpenAI に送ります。相づちや言い直しも聞き取れる音声専用のモデルです。\n\n接続中は 1 分 0.05 米ドル、30 分で 1.50 米ドル。通話中はイヤホンを推奨します。":
-                "Kotoba-Whisper がこの PC で音声を文字にします。"+
-                (DemoMode?"定型文で返事をします。外部には送信しません。":"認識した文とメモ・直近6往復を "+(UseCodex?"OpenAI に自動送信し、Codex の利用枠を使います。":ProviderName+" に自動送信します。API 利用料がかかります。"));
-            if(watch!=null)desc+="\n\n共有中のゲーム画面も質問ごとに送ります。"+(watch.Automatic?"自動提案も続きます。":"")+"通話を終了すると共有も止まります。";
-            var policy=Label(desc,13,Muted);Pad(policy,0,7,0,11);panel.Children.Add(policy);
-            if(!LiveMode){
-                var replyVoice=ReplyVoicePanel(win.Width-44,true);
-                Pad(replyVoice,0,0,0,12);panel.Children.Add(replyVoice);
+
+            var settings=new StackPanel();
+            var policy=Label("",12,Muted);
+            var start=Btn("",delegate{result=Start;win.Close();},Accent,Page,14);
+            Action show=delegate{
+                settings.Children.Clear();
+                if(way==4){
+                    var low=new CheckBox{Content="低めの声で話す（Shida）",FontSize=13,Foreground=B(Ink),IsChecked=masculine};
+                    low.Click+=delegate{masculine=low.IsChecked==true;};settings.Children.Add(low);
+                }else{
+                    settings.Children.Add(ReplyVoicePanel(win.Width-44,true,way==5));
+                    if(way==5){
+                        var listen=Btn("声を試聴して選ぶ…",delegate{result=Voices;win.Close();},Pale,Ink,12);
+                        listen.HorizontalAlignment=HorizontalAlignment.Left;Pad(listen,0,8,0,0);settings.Children.Add(listen);
+                    }else if(LocalCalls){
+                        var speaker=new CheckBox{Content="スピーカーで聞く（読み上げ中の割り込みを切る）",FontSize=13,Foreground=B(Ink),IsChecked=speakerMode};
+                        speaker.Click+=delegate{speakerMode=speaker.IsChecked==true;};
+                        Pad(speaker,1,11,0,0);settings.Children.Add(speaker);
+                    }
+                }
+                policy.Text=CallPolicy(way);
+                start.Content=way==4&&!HasLiveKey()?"OpenAI の API キーを入力する":"マイクをオンにして通話開始";
+            };
+            if(watch==null){
+                var choices=new StackPanel{Margin=new Thickness(0,0,0,7)};panel.Children.Add(choices);
+                Action<int,string,string,bool> add=delegate(int number,string name,string note,bool available){
+                    var option=WayCard(name,note);option.IsEnabled=available;option.IsChecked=way==number;
+                    option.Checked+=delegate{way=number;show();};choices.Children.Add(option);
+                };
+                add(0,"いつもの通話",written==0?"オフラインデモの定型文で返事をします。":"文字の会話の続きを話します。画面を見せながらでも使えます。",true);
+                add(5,"Codex と直接通話（試験版）",CodexRtc.Available?"声をそのまま送ります。Codex の利用枠を使います。":
+                    "使うには、voice フォルダーの install-rtc.ps1 で準備してください。",CodexRtc.Available);
+                add(4,"GPT-Live 1.2","声をそのまま送ります。1 分 0.05 米ドル、API キーが必要です。",true);
             }
-            var setting=new CheckBox{Content=LiveMode?"低めの声で話す（Shida）":"スピーカー使用時は読み上げ中の割り込みを切る",
-                FontSize=13,Foreground=B(Ink),IsChecked=LiveMode?masculine:speakerMode};
-            if(!DirectMode)panel.Children.Add(setting);
-            else{
-                var soundChoice=Btn("",delegate{result=5;win.Close();},Pale,Ink,13);
-                Action<bool> update=useK=>soundChoice.Content=useK?"K わたあめを試聴する　›":"標準の声を選ぶ　·　"+chosenStyle.Name+"　›";
-                update(DirectCotton.Enabled);
-                var playback=ReplyVoicePanel(win.Width-44,true,true,update);
-                Pad(playback,0,0,0,8);panel.Children.Add(playback);
-                Pad(soundChoice,0,0,0,6);panel.Children.Add(soundChoice);
-            }
-            var hint=Label(DirectMode?"声の選択はこの PC に保存されます。有料 API への自動切り替えはありません。":LiveMode?"標準の声は Harema です。":"割り込んで話すときはイヤホンを使うと、たまが自分の声に反応するのを防げます。",12,Muted);
-            Pad(hint,0,5,0,13);panel.Children.Add(hint);
-            var stop=Label("通話中はマイクが有効です。終了は「ストップ」か Esc。無言が90秒続いたときと、開始から30分で自動終了します。",12,Muted);
-            Pad(stop,0,0,0,13);panel.Children.Add(stop);
-            var start=Btn("マイクをオンにして通話開始",delegate{result=1;win.Close();},Accent,Page,14);
+            show();
+            panel.Children.Add(settings);
+            Pad(policy,1,13,1,14);panel.Children.Add(policy);
             start.MinHeight=40;panel.Children.Add(start);
-            if(!LiveMode&&watch==null){
-                var directBtn=Btn("たまと直接通話　·　Codex 利用枠（試験版）",delegate{result=4;win.Close();},"#DBEBE6","#204D48",13);
-                Pad(directBtn,0,15,0,0);directBtn.MinHeight=35;panel.Children.Add(directBtn);
-                var sync=Btn("Codex 音声連携　·　公式アプリの声に合わせる",delegate{result=3;win.Close();},Pale,Ink,13);
-                Pad(sync,0,7,0,0);sync.MinHeight=35;panel.Children.Add(sync);
-                var next=Btn("GPT-Live 1.2 を選ぶ　·　音声同士で直接通話",delegate{result=2;win.Close();},Pale,Ink,13);
-                Pad(next,0,7,0,5);next.MinHeight=35;panel.Children.Add(next);
-                var extra=Label("別途 OpenAI API キーが必要です。選択だけでは通話は始まりません。",12,Muted);
-                panel.Children.Add(extra);
+            if(watch==null){
+                var link=Btn("Codex 音声連携（公式アプリの声に合わせて動く）…",delegate{result=Link;win.Close();},Page,Accent,12);
+                Pad(link,0,6,0,0);panel.Children.Add(link);
             }
             if(preview!=null){
                 var viewRoot=(FrameworkElement)win.Content;win.Content=null;
@@ -90,14 +101,65 @@ namespace NagiDesk
                 grid.Children.Add(viewRoot);Preview.Render(grid,(int)win.Width,height,preview,1.4);win.Close();return;
             }
             win.ShowDialog();
-            if(!IsVisible||closing)return;
-            if(result==2){provider.SelectedIndex=4;return;}
-            if(result==3){SyncOptions();return;}
-            if(result==4){OpenDirect();return;}
-            if(result==5){OpenVoiceSettings(direct:true);if(!closing&&IsVisible)Dispatcher.BeginInvoke(new Action(()=>CallOptions()));return;}
-            if(result!=1)return;
-            if(!DirectMode){if(LiveMode)masculine=setting.IsChecked==true;else speakerMode=setting.IsChecked==true;}
-            BeginDuplex();
+            if(!IsVisible||closing||result==0)return;
+            if(result==Link){SyncOptions();return;}
+            if(result==Voices){OpenVoiceSettings(direct:true);if(!closing&&IsVisible)Dispatcher.BeginInvoke(new Action(()=>CallOptions(null,way)));return;}
+            StartCall(way);
+        }
+        bool LocalCalls{get{return voice is Voice&&LocalMic.Available;}}
+        void StartCall(int way)
+        {
+            if(watch==null)
+                try{Notebook.SavePrivate(WayKey,way==4?"gpt-live":way==5?"codex":"");}catch(InvalidOperationException){}
+            // Changing the connection ends sharing, so leave the current one alone.
+            int target=way==0?written:way;
+            if(provider.SelectedIndex!=target)provider.SelectedIndex=target;
+            if(!Ready())return;
+            if(LiveMode||LocalCalls)BeginDuplex();else StartConversation();
+        }
+        bool HasLiveKey()
+        {
+            if((provider.SelectedIndex==1||provider.SelectedIndex==4)&&key.Password.Length>0)return true;
+            try{return Notebook.LoadPrivate("api-1").Length>0;}
+            catch(InvalidOperationException){return false;}
+        }
+        string CallPolicy(int way)
+        {
+            string end="\n終えるときは「ストップ」と話すか、Esc を押します。";
+            if(way==4)return "マイクの音声と、通話用のメモ・直近6往復を OpenAI に送ります。30 分で 1.50 米ドルです。イヤホンをおすすめします。"+end+CallLimit;
+            if(way==5)return "マイクの音声と、たまの設定、通話用のメモ・直近6往復を OpenAI に送ります。"+end+CallLimit;
+            string text=(LocalCalls?"声はこの PC で文字にします。":"一言ずつ聞き取って文字にします。")+
+                (written==0?"外部には送りません。":"その文とメモ・直近6往復を "+(written==3?"OpenAI に送り、Codex の利用枠を使います。":
+                    (written==1?"OpenAI":"Anthropic")+" に送り、送信ごとに API 料金がかかります。"));
+            if(watch!=null)text+="共有中の画面も質問ごとに送り、通話を終えると共有も止まります。";
+            return text+end+(LocalCalls?CallLimit:"無言が続いたときと、"+MaxTurns+" 往復で自動で終わります。");
+        }
+        const string CallLimit="無言が 90 秒続いたときと、開始から 30 分で自動で終わります。";
+        static RadioButton WayCard(string name,string note)
+        {
+            var text=new StackPanel();
+            text.Children.Add(Label(name,14,Ink,true));
+            var detail=Label(note,12,Muted);Pad(detail,0,2,0,0);text.Children.Add(detail);
+            var card=new Border{Child=text,CornerRadius=new CornerRadius(10),BorderThickness=new Thickness(1.5),Padding=new Thickness(13,7,12,9)};
+            var option=new RadioButton{Content=card,Cursor=Cursors.Hand,Margin=new Thickness(0,0,0,7),
+                Template=new ControlTemplate(typeof(RadioButton)){VisualTree=new FrameworkElementFactory(typeof(ContentPresenter))}};
+            AutomationProperties.SetName(option,name);AutomationProperties.SetHelpText(option,note);
+            Action paint=delegate{
+                bool on=option.IsChecked==true;
+                card.Opacity=option.IsEnabled?1:.5;
+                card.BorderBrush=B(on?Accent:option.IsMouseOver?"#B69F83":"#DAD9E5");card.Background=B(on?"#EEEDF8":"#FFFFFF");
+            };
+            option.Checked+=delegate{paint();};option.Unchecked+=delegate{paint();};option.IsEnabledChanged+=delegate{paint();};
+            option.MouseEnter+=delegate{paint();};option.MouseLeave+=delegate{paint();};
+            option.KeyDown+=delegate(object sender,KeyEventArgs e){
+                int step=e.Key==Key.Down?1:e.Key==Key.Up?-1:0;
+                var all=((Panel)option.Parent).Children;
+                for(int i=all.IndexOf(option)+step;step!=0&&i>=0&&i<all.Count;i+=step){
+                    var next=(RadioButton)all[i];
+                    if(next.IsEnabled){next.IsChecked=true;next.Focus();e.Handled=true;return;}
+                }
+            };
+            paint();return option;
         }
     }
 }
