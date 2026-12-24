@@ -35,7 +35,9 @@ namespace NagiDesk
             var speech=voice as Voice;
             if(speech!=null)speech.SetReo(look==Look.Reo);
             Body=look;persona=profile.Compose(originalPersona,look);
-            appIcon.Source=look==Look.Reo?Familiar.Portrait(look):AppIcon.Picture;
+            appIcon.Source=AppIcon.For(look).Picture;
+            // Without an icon of its own, a window has the one of the program file.
+            Icon=look==Look.Reo?AppIcon.Reo.Window():null;
         }
         // たま can change bodies at any time. れお is someone else, and does not take over in the middle of a reply or a call.
         internal bool CanBecome(Look look){return look.Who==Body.Who||(CanEditPersonality&&voiceDialog==null);}

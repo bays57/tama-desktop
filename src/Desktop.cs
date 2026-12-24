@@ -23,7 +23,7 @@ namespace NagiDesk
         double smoothUntil;
         readonly Stopwatch clock=Stopwatch.StartNew();
         readonly Forms.NotifyIcon tray;
-        readonly System.Drawing.Icon icon;
+        System.Drawing.Icon icon;
         readonly string layoutPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NagiDesk","layout-v1.txt");
         readonly Size chatSize;
         double since, until, last, x,y, initialLeft,initialTop, seenTime, saveAt;
@@ -70,8 +70,11 @@ namespace NagiDesk
             SourceInitialized+=delegate{PlacePet(false);AttachWheel();};
             chat.RequestHide+=delegate{CloseChat();};
             chat.RequestQuit+=delegate{Quit();};
-            icon=AppIcon.Tray();
+            icon=AppIcon.For(chat.Body).Tray();
             tray=new Forms.NotifyIcon{Icon=icon,Text="たま 1.10.10  •  左クリックで呼び戻す",Visible=true};
+            chat.LookChanged+=delegate(Look look){
+                var old=icon;tray.Icon=icon=AppIcon.For(look).Tray();old.Dispose();
+            };
             tray.MouseClick+=delegate(object sender,Forms.MouseEventArgs ev) {
                 if(ev.Button==Forms.MouseButtons.Left)Recall();
             };

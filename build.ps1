@@ -16,7 +16,7 @@ try {
         "/reference:$env:SystemRoot\System32\WinMetadata\Windows.Foundation.winmd")
     foreach ($res in 'Star.png','Tama-Smile.png','Tama.mesh','Tama.trim','StarRest.png','StarJoy.png','StarThink.png','Dragon.png','Dragon.mesh',
                       'Solar.mesh','Solar.png','SolarRest.png','SolarJoy.png','SolarLimbs.png') { $cscArgs += "/resource:art\$res,$res" }
-    $cscArgs += @('/win32icon:src\Tama.ico','/resource:src\Tama.ico,Tama.ico')
+    $cscArgs += @('/win32icon:src\Tama.ico','/resource:src\Tama.ico,Tama.ico','/resource:src\Reo.ico,Reo.ico')
     $cscArgs += '/resource:voice\designs.json,TamaVoices.json'
     $cscArgs += @('/resource:voice\Reo.wav,TamaVoice.Reo.wav','/resource:voice\cotton.py,CottonScript')
     foreach ($id in 'ABCDEFGHIJKLMNOP'.ToCharArray()) {

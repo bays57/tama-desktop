@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Media.Media3D;
 
 namespace NagiDesk
@@ -27,7 +28,12 @@ namespace NagiDesk
                 host.TestCharacter();host.Finish();
                 host=new Chat(delegate{},null,id);
                 Check(host.Body==Look.Reo&&host.Title=="れおと話す","restored Reo");
-                using(var tray=AppIcon.Tray())Check(tray.Width>=16&&tray.Width==tray.Height,"tray icon");
+                foreach(var look in Look.All)using(var tray=AppIcon.For(look).Tray())Check(tray.Width>=16&&tray.Width==tray.Height,"tray icon");
+                // Frames of another size or kind would get dark edges.
+                var frames=((BitmapFrame)AppIcon.Reo.Window()).Decoder.Frames;
+                Check(frames.Count==2&&frames[0].PixelWidth==System.Windows.Forms.SystemInformation.IconSize.Width&&
+                    frames[1].PixelWidth==System.Windows.Forms.SystemInformation.SmallIconSize.Width&&
+                    frames[0].Format==PixelFormats.Bgra32&&frames[1].Format==PixelFormats.Bgra32,"window icon");
                 var pet=new Familiar(Look.Dragon);
                 pet.CheckDragonRig();
                 new Familiar(Look.Reo).CheckSolarReo();
@@ -55,7 +61,7 @@ namespace NagiDesk
             var apply=new LookDialog(this,true);
             apply.Choose(look,true);
             check(Body==look&&callbacks==1&&Title=="たまと話す","apply");
-            check(appIcon.Source==AppIcon.Picture,"the app icon is not a look");
+            check(appIcon.Source==AppIcon.Tama.Picture&&Icon==null,"one icon for both bodies");
             check(persona.Contains("青晶の竜")==dragon&&persona.Contains("星雲の子")!=dragon,"new appearance");
             check(persona.Contains("「僕」")&&persona.Contains("ゲーム")&&persona.Contains("真顔で冗談"),"same character");
             check(History.Count==2&&History[0]=="質問"&&entry.Text=="今の案をメモする"&&voiceBefore==chosenStyle,"keep current conversation");
@@ -84,11 +90,13 @@ namespace NagiDesk
             refused.Choose(Look.Reo,true);
             check(Body==Look.Reo&&!DragonLook&&callbacks==3&&status.Text.Contains("性格"),"the same dialog works later");
             check(Title=="れおと話す"&&nameplate.Text=="れお"&&placeholder.Text=="れおと話す…","name in the window");
+            check(appIcon.Source==AppIcon.Reo.Picture&&Icon!=null,"an icon of its own");
             check(persona.Contains("「れお」")&&persona.Contains("「俺」")&&persona.Contains("忖度しない")&&!persona.Contains("僕")&&
                 !persona.Contains("青晶の竜"),"a persona of its own");
             check(History.Count==2&&History[1]=="答え"&&entry.Text=="今の案をメモする","one conversation");
             check(ApplyLook(Look.Dragon)&&Title=="たまと話す"&&persona.Contains("青晶の竜")&&status.Text.Contains("たまに戻りました"),"back as the other body");
-            check(ApplyLook(Look.Cloud)&&persona==tama&&nameplate.Text=="たま"&&placeholder.Text=="たまと話す…","Tama is unchanged");
+            check(ApplyLook(Look.Cloud)&&persona==tama&&nameplate.Text=="たま"&&placeholder.Text=="たまと話す…"&&
+                appIcon.Source==AppIcon.Tama.Picture&&Icon==null,"Tama is unchanged");
             check(ApplyLook(Look.Reo),"Reo again");
         }
         sealed partial class LookDialog
